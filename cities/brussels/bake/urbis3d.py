@@ -1,6 +1,7 @@
 """The buildings of the Brussels-Capital Region as they were measured: UrbIS 3D, the Region's own model of every
 building with its walls and roofs (Paradigm, CC0: no conditions for reuse).
-  urbis3d.py <G>     downloads one file for each commune into <G>/urbis (once; 470 MB in all), writes <G>/model/<tx>_<ty>.pkl
+  urbis3d.py <G> [--force]     downloads one file for each commune into <G>/urbis (once; 470 MB in all), writes <G>/model/<tx>_<ty>.pkl
+  A second run with the same files does nothing, unless --force says the recipe itself has changed.
 The worldwide bake reads <G>/model where it exists (tools/bake/bake.py) and builds these in place of the boxes it would
 raise from the map; outside the Region, where there is no model, the map's buildings stay.
 
@@ -65,11 +66,37 @@ def triangles(ring_sets):
     t = t[(t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 0] != t[:, 2])]
     return u * 0.05, t
 
+# ---- walls nobody can see. Where two houses of a row stand against each other, the model has the wall of each, and
+# neither is ever seen. A wall is left out when the building next door has a wall against it that is at least as high all
+# along; where the neighbour is lower, the wall stays whole, since part of it shows above the neighbour's roof.
+ALONG = (0.15, 0.5, 0.85)
+def strip(c):
+    """A wall seen from above: where it starts, which way it runs, how long it is, and its outline as (distance along, height).
+    None for a face that is not an upright flat wall at least half a metre long."""
+    xy = c[:, :2]; m = xy.mean(0); _, sv, vt = np.linalg.svd(xy - m, full_matrices=False); d = vt[0]
+    if sv[1] / max(len(c), 1) ** 0.5 > 0.12: return None
+    t = (xy - m) @ d; lo = float(t.min()); L = float(t.max()) - lo
+    return (m + d * lo, d, L, t - lo, c[:, 2]) if L >= 0.5 else None
+def reach(st, tq):
+    """The lowest and highest point of a wall at a distance along it (None beyond its ends)."""
+    t, z = st[3], st[4]; t2, z2 = np.roll(t, -1), np.roll(z, -1); lo, hi = np.minimum(t, t2), np.maximum(t, t2)
+    on = (lo <= tq) & (tq <= hi)
+    if not on.any(): return None
+    span = np.where(hi[on] - lo[on] < 1e-6, 1.0, t2[on] - t[on]); f = np.clip((tq - t[on]) / span, 0, 1); zz = z[on] + (z2[on] - z[on]) * f
+    flat = hi[on] - lo[on] < 1e-6
+    return float(min(zz.min(), z[on][flat].min(), z2[on][flat].min()) if flat.any() else zz.min()), float(max(zz.max(), z[on][flat].max(), z2[on][flat].max()) if flat.any() else zz.max())
+def covers(v, w, f):
+    """Whether wall v stands against wall w at the place a fraction f along w, from as low to at least as high."""
+    p = w[0] + w[1] * w[2] * f; rel = p - v[0]; tq = float(rel @ v[1])
+    if abs(float(w[1] @ v[1])) < 0.95 or abs(float(rel @ np.array([-v[1][1], v[1][0]]))) > 0.5 or tq < -0.2 or tq > v[2] + 0.2: return False
+    a, b = reach(w, w[2] * f), reach(v, min(max(tq, 0.0), v[2]))
+    return a is not None and b is not None and b[1] >= a[1] - 0.3 and b[0] <= a[0] + 0.5
+
 files = fetch()
 # made before, from these same files: nothing to do (ten minutes saved on every bake)
 done = glob.glob(f'{OUT}/*.pkl')
-if done and min(map(os.path.getmtime, done)) > max(map(os.path.getmtime, files)): log('the model is ready:', len(done), 'square kilometres'); sys.exit(0)
-by_tile = collections.defaultdict(list); solids = faces = left = broken = 0
+if '--force' not in sys.argv and done and min(map(os.path.getmtime, done)) > max(map(os.path.getmtime, files)): log('the model is ready:', len(done), 'square kilometres'); sys.exit(0)
+by_tile = collections.defaultdict(list); solids = faces = left = broken = dropped = against = walls = 0
 for path in files:
     c = sqlite3.connect(path); table = c.execute("select table_name from gpkg_geometry_columns").fetchone()[0]
     rows = c.execute(f'select BUSOLID_ID, TYPE, geom from "{table}" where ENDLIFE is null').fetchall(); c.close()
@@ -81,13 +108,39 @@ for path in files:
     x, n = fwd(np.array(lon), np.array(lat)); gs = shapely.set_coordinates(gs, np.column_stack([x, n, co[:, 2]]))
     group = collections.defaultdict(list)
     for (sid, kind, _), g in zip(rows, gs): group[sid].append((kind, g))
-    for fs in group.values():
+    # first every building's footprint, and each of its walls as a strip seen from above with its outline in height
+    feet, parts = {}, {}
+    for sid, fs in group.items():
         ground = [g for k, g in fs if k == 'GROUNDSURFACE']
         foot = shapely.force_2d(shapely.union_all(ground)) if ground else None
         if foot is None or foot.is_empty or foot.geom_type not in ('Polygon', 'MultiPolygon') or foot.area < 6: left += 1; continue
         if not foot.is_valid: foot = foot.buffer(0)
-        z0 = float(shapely.get_coordinates(ground, include_z=True)[:, 2].min())
-        sets = [[np.asarray(r.coords)[:-1] for r in [p.exterior, *p.interiors]] for k, g in fs if k != 'GROUNDSURFACE' for p in shapely.get_parts(g) if p.geom_type == 'Polygon']
+        feet[sid] = (foot, float(shapely.get_coordinates(ground, include_z=True)[:, 2].min()))
+        parts[sid] = [(k, q, strip(np.asarray(q.exterior.coords)[:-1]) if k == 'WALLSURFACE' else None) for k, g in fs if k != 'GROUNDSURFACE' for q in shapely.get_parts(g) if q.geom_type == 'Polygon']
+    order = list(feet); at = {sid: k for k, sid in enumerate(order)}; ftree = shapely.STRtree([feet[sid][0] for sid in order])
+    # then, for each wall, three places along it and a step of 40 cm to either side: which other buildings stand there
+    P, who = [], []
+    for sid in order:
+        for w, (_, _, st) in enumerate(parts[sid]):
+            if st is None: continue
+            o, d, L = st[0], st[1], st[2]; nrm = np.array([-d[1], d[0]])
+            for side in (1, -1):
+                for f in ALONG: P.append(o + d * L * f + nrm * 0.4 * side); who.append((sid, w, side))
+    inside = collections.defaultdict(set)
+    if P:
+        pi, fi = ftree.query(shapely.points(np.array(P)), predicate='within')
+        for a_, b_ in zip(pi.tolist(), fi.tolist()):
+            if order[b_] != who[a_][0]: inside[a_].add(order[b_])
+    hidden = set()
+    for k0 in range(0, len(P), 3):
+        sid, w, side = who[k0]
+        if (sid, w) in hidden or not all(inside.get(k0 + j) for j in range(3)): continue
+        st = parts[sid][w][2]; against += 1
+        # hidden when, at each of the three places, a wall of the building next door stands against it at least as high
+        if all(any(covers(v, st, f) for other in inside[k0 + j] for _, _, v in parts[other] if v is not None) for j, f in enumerate(ALONG)): hidden.add((sid, w))
+    dropped += len(hidden); walls += sum(1 for sid in order for _, _, st in parts[sid] if st is not None)
+    for sid, (foot, z0) in feet.items():
+        sets = [[np.asarray(r.coords)[:-1] for r in [q.exterior, *q.interiors]] for w, (k, q, _) in enumerate(parts[sid]) if (sid, w) not in hidden]
         v, t = triangles(sets)
         if not len(t): left += 1; continue
         v = v.copy(); v[:, 2] -= z0
@@ -97,4 +150,4 @@ for path in files:
     log(os.path.basename(path), len(rows), 'faces,', len(group), 'solids')
 for f in glob.glob(f'{OUT}/*.pkl'): os.remove(f)
 for (tx, ty), l in by_tile.items(): pickle.dump(l, open(f'{OUT}/{tx}_{ty}.pkl', 'wb'), protocol=4)
-log(f'{solids} buildings of {faces} faces in {len(by_tile)} square kilometres; {left} left out (no ground face, under 6 m2 or 2 m high, or outside the map), {broken} faces that could not be read;', sum(os.path.getsize(f) for f in glob.glob(f'{OUT}/*.pkl')) >> 20, 'MB')
+log(f'{solids} buildings of {faces} faces in {len(by_tile)} square kilometres; {left} left out (no ground face, under 6 m2 or 2 m high, or outside the map), {broken} faces that could not be read; of {walls} walls {against} stand against a neighbour, and {dropped} of those are hidden all along and left out;', sum(os.path.getsize(f) for f in glob.glob(f'{OUT}/*.pkl')) >> 20, 'MB')

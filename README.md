@@ -20,6 +20,9 @@ cities to it, each in its own folder: [`cities/brussels/`](cities/brussels) and 
   overhead and the Villo bikes at their stations. Pick one and ride along.
 - **The metro under the streets.** Metros and pre-metro trams go under the ground where their tunnels are, and the ground opens
   to show them.
+- **Stops with their next departures.** Click one of the MIVB-STIB's 318 metro and tram stops for the waiting times at its
+  platforms.
+- **Shared scooters and bicycles.** Dott's and Bolt's, counted by block of 300 m, as a layer to switch on.
 - **A card for every building.** Its year of construction, name, measured height and heritage record, gathered by
   [Brussel Vroeger](https://brusselvroeger.be) from UrbIS 3D, the inventory of architectural heritage and the cadastre.
 - **The city in a year.** One slider from 1800 to today: buildings appear in the year they were built, on the map of the time.
@@ -28,6 +31,8 @@ cities to it, each in its own folder: [`cities/brussels/`](cities/brussels) and 
 - **What is going on.** Today's concerts, theatre, films and markets from agenda.brussels, delays and disruptions, the KMI's
   weather and warnings, air quality, fine dust as people measure it at home, bicycle counts, motorway speeds, and the art and
   fountains along the Region's roads.
+- **Trees of their own kind.** The 33,811 trees along the regional roads are in Brussels Mobility's register with their
+  species, and each turns the colour its kind turns in autumn.
 - **Three languages.** Dutch, French and English, chosen from the page.
 
 ## Living Vilvoorde
@@ -85,7 +90,7 @@ they are: [ARCHITECTURE.md](ARCHITECTURE.md), [docs/ADAPTERS.md](docs/ADAPTERS.m
 ## Data
 
 The main sources are the MIVB-STIB, De Lijn, the NMBS-SNCB through [iRail](https://irail.be), the KMI-IRM, irCEL-CELINE,
-Brussels Mobility, visit.brussels, the Vlaamse Milieumaatschappij, the Vlaams Verkeerscentrum, Digitaal Vlaanderen, the
+Brussels Mobility, visit.brussels, Dott and Bolt, the Vlaamse Milieumaatschappij, the Vlaams Verkeerscentrum, Digitaal Vlaanderen, the
 Departement Omgeving, Paradigm (UrbIS), Sensor.Community, JCDecaux (Villo), OpenStreetMap and Overture. Each city's
 `registry/sources.json` gives the terms of every one, and the sources panel on each site shows which are running.
 
@@ -104,6 +109,8 @@ ride along.
 - De Lijn's feed gives no direction, so where a bus is heading is not shown.
 - A building's year in Brussels is exact where the heritage inventory or the cadastre gives one, and otherwise an estimate for
   the neighbourhood, shown as a span of years.
+- The MIVB-STIB gives two passages for each line at a platform, and bus stops are not on the map.
+- Shared scooters and bicycles are Dott's and Bolt's only, and one in use is in no feed.
 - Street cars and lit windows are simulated.
 - Ships and bird sightings are dormant on both sites: their sources want keys that are not set.
 

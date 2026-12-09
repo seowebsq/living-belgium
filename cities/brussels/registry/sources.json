@@ -339,6 +339,56 @@
   "activation": "The same key as the vehicles: BMC_KEY."
  },
  {
+  "id": "mivb-stops",
+  "name": "The MIVB's metro and tram stops, with waiting times",
+  "provider": "MIVB-STIB, on the Belgian Mobility Open Data Portal",
+  "category": "transit",
+  "docs": "https://data.belgianmobility.io/",
+  "endpoint": "https://api-management-opendata-production.azure-api.net/api/datasets/stibmivb/rt/WaitingTimes",
+  "dataType": "JSON: for a platform and a line, the next two passages with their expected time and destination",
+  "coverage": "the 318 metro and tram stops inside the bounds; bus stops are left out",
+  "auth": "the key the vehicles use, in the header bmc-partner-key",
+  "pricing": "free",
+  "rateLimit": "12,000 requests a day for the key, shared with the vehicles (about 4,300). One request each time a stop's card is opened, kept 25 seconds; the engine allows a bounded number a minute",
+  "updateFrequency": "asked when a card is opened",
+  "observedLatency": "0.3 s",
+  "license": "CC BY 4.0, \"Source: STIB-MIVB – Open Data\", as the vehicles",
+  "class": "live",
+  "status": "needs-key",
+  "tested": {
+   "at": "2026-12-09",
+   "result": "HTTP 200; seven rows for three platforms in one request, two passages each. 318 stations made of the stops the vehicle feed had read."
+  },
+  "limitations": "The MIVB gives two passages for each line at a platform, no more. A station is all platforms of one name, six at most: a larger interchange lists the departures of its first six. The stops themselves come from the vehicle feed, so they appear a few seconds after it at start-up. If many visitors open cards at once the daily allowance of the key could run out, and the vehicles with it.",
+  "adapter": "cities/brussels/adapters/transit/mivb-stops.ts",
+  "activation": "The same key as the vehicles: BMC_KEY."
+ },
+ {
+  "id": "shared-vehicles",
+  "name": "Shared scooters and bicycles (Dott, Bolt)",
+  "provider": "Dott and Bolt, each from its own public GBFS feed",
+  "category": "roads",
+  "docs": "https://gbfs.org/",
+  "endpoint": "https://gbfs.api.ridedott.com/public/v2/brussels/free_bike_status.json and https://mds.bolt.eu/gbfs/2/336/free_bike_status",
+  "dataType": "GBFS 2.3 (JSON): every free vehicle with its place, type and range",
+  "coverage": "the Brussels Region, where the companies operate",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "not stated; Dott gives a ttl of 300 s, Bolt 60 s. Read every five minutes, 4 MB in all",
+  "updateFrequency": "5 min",
+  "observedLatency": "0.3 s",
+  "license": "not read: neither feed names a licence or terms in its system_information",
+  "class": "live",
+  "status": "active",
+  "tested": {
+   "at": "2026-12-09",
+   "result": "HTTP 200 from both. Dott 2,338 vehicles (1,942 bicycles, 396 scooters); Bolt 5,690, of which some 460 switched off. 1,051 blocks of 300 m with at least one vehicle."
+  },
+  "limitations": "Counted by block of 300 m, not drawn one by one; a vehicle's number is not kept. Vehicles in use are not in the feeds, so a block empties when its vehicles are ridden away. Other companies in Brussels (Lime, Voi, Tier) are not included. The layer is off until switched on.",
+  "adapter": "cities/brussels/adapters/roads/shared.ts",
+  "activation": "none"
+ },
+ {
   "id": "weather-now",
   "name": "Het weer nu, gemeten door het KMI",
   "provider": "KMI/IRM open data, over Open-Meteo's model",
@@ -481,5 +531,30 @@
   },
   "limitations": "A building stands on this bake's own terrain, which is another survey than UrbIS's, so its height above the ground is UrbIS's and its level is not. The map's building on the same ground is left out where they overlap by four tenths; where the two drawings differ more, both can stand. Names and kinds come from the map's building underneath. Outside the Region there is no model and the map's boxes stay. The tiles of the buildings near the eye grow from 19 to 55 MB.",
   "adapter": "cities/brussels/bake/urbis3d.py"
+ },
+ {
+  "id": "brussels-street-trees",
+  "name": "The trees along the regional roads, with their species",
+  "provider": "Brussels Mobility",
+  "category": "geodata",
+  "docs": "https://data.mobility.brussels/",
+  "endpoint": "https://data.mobility.brussels/geoserver/ows (WFS, layer bm_public_space:trees)",
+  "dataType": "GeoJSON points: species (essence), height, crown width, trunk girth, status, street",
+  "coverage": "the trees Brussels Mobility manages along regional roads; not parks, not the communes' own streets",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "not stated; read once for a bake (23 MB)",
+  "updateFrequency": "not stated",
+  "observedLatency": "n/a",
+  "license": "not read",
+  "class": "static",
+  "status": "active",
+  "tested": {
+   "at": "2026-12-09",
+   "result": "41,503 trees, 33,811 alive (7,220 removed, 300 stumps, 165 dead). Species filled for all but 54; 310 species of 80 genera. Height missing (0) for 6,605. Planting year empty for all."
+  },
+  "limitations": "Baked, not live: a tree felled since stays until the next bake. Ten classes of colour by genus, so a red oak browns like every oak; 113 trees are of a genus without a class. A missing height is guessed from the crown or the girth. A tree of the map within 4 m of a registered one is taken for the same tree.",
+  "adapter": "cities/brussels/bake/trees.py",
+  "activation": "none: part of the bake"
  }
 ]

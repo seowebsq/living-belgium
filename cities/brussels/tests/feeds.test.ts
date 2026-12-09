@@ -164,3 +164,37 @@ it('names a work of art in both languages, with its maker and year, and nothing 
   expect(out[1]).toMatchObject({ label: 'Fontaine Anspach', props: { type: 'Fontein' } }); expect(out[1].props.artist).toBeUndefined(); expect(out[1].props.year).toBeUndefined();
   expect(JSON.stringify(out)).not.toMatch(/Firma|herstellen|12\.000|15\.000/);
 });
+
+it('makes one station of the platforms of a name, and lists its next departures soonest first', async () => {
+  const { stations, waits } = await import('../adapters/transit/mivb-stops.ts');
+  const st = (key: string, name: string, lat: number, lon: number) => ({ key, name, lat, lon, s: 0 });
+  const lineOf = (n: string) => ({ '5': { type: 1, color: '#E6B012' }, '92': { type: 0, color: '#E4222E' }, '38': { type: 3, color: '#8a2be2' } } as Record<string, { type: number; color: string }>)[n];
+  const now = Date.parse('2026-12-09T23:00:00+01:00');
+  const out = stations([
+    { line: '92', dest: 'Schaerbeek G.', stops: [st('6361', 'Parc - Park', 50.8456, 4.3640), st('6400', 'Royale - Koning', 50.8440, 4.3620)] },
+    { line: '92', dest: 'Fort-Jaco', stops: [st('6362', 'Parc - Park', 50.8458, 4.3642)] },
+    { line: '5', dest: 'Herrmann-Debroux', stops: [st('8012', 'Parc - Park', 50.8457, 4.3641), st('9999', 'Ver', 48.85, 2.35)] },
+    { line: '38', dest: 'Centraal Station', stops: [st('1971', 'Parc - Park', 50.8455, 4.3639), st('1972', 'Bushalte', 50.84, 4.36)] },
+  ], lineOf, now);
+  expect(out.map((e) => e.label).sort()).toEqual(['Parc - Park', 'Royale - Koning']);                       // no bus stop, nothing far away
+  const park = out.find((e) => e.label === 'Parc - Park')!;
+  expect(park).toMatchObject({ id: 'mivb-stops:6361', kind: 'station', props: { stopId: 'MIVB.6361.6362.8012', names: ['5', '92'], colors: ['#E6B012', '#E4222E'] } });   // the bus platform is not among them; metro first
+  expect(park.lat).toBeCloseTo(50.8457, 4);
+  const row = (pointid: string, lineid: string, times: [string, string, string][]) => ({ pointid, lineid, passingtimes: JSON.stringify(times.map(([at, fr, nl]) => ({ destination: { fr, nl }, expectedArrivalTime: at, lineId: lineid }))) });
+  const w = waits([row('8012', '5', [['2026-12-09T23:11:10.047+01:00', 'HERRMANN-DEBROUX', 'HERRMANN-DEBROUX'], ['2026-12-09T22:50:00+01:00', 'X', 'X']]), row('6361', '92', [['2026-12-09T23:05:34+01:00', 'SCHAERBEEK G.', 'SCHAARBEEK S.']]), { pointid: '1', lineid: '5', passingtimes: 'not json' }], lineOf, now);
+  expect(w.map((x) => `${x.name} ${x.headsign} ${x.minutes}`)).toEqual(['Tram 92 Schaerbeek G. - Schaarbeek S. 6', 'Metro 5 Herrmann-Debroux 11']);           // one that left ten minutes ago is not listed
+  expect(w[1]).toMatchObject({ route: '5', color: '#E6B012', basis: 'estimated', t: Date.parse('2026-12-09T23:11:10.047+01:00') });
+});
+
+it('counts shared scooters and bicycles by block, and keeps no vehicle of its own', async () => {
+  const { blocks } = await import('../adapters/roads/shared.ts');
+  const v = (lat: number, lon: number, type: string, more = {}) => ({ bike_id: 'secret-' + lat, lat, lon, vehicle_type_id: type, is_disabled: false, is_reserved: false, ...more });
+  const out = blocks([v(50.8466, 4.3528, 's'), v(50.8468, 4.3532, 's'), v(50.8467, 4.3530, 'b'), v(50.8300, 4.3700, 's'),
+    v(50.8466, 4.3528, 's', { is_disabled: true }), v(50.8466, 4.3528, 's', { is_reserved: true }), v(48.85, 2.35, 's'), v(NaN, 4.35, 's')], (t) => t !== 'b', 1e12);
+  expect(out).toHaveLength(2);
+  const big = out.find((e) => e.label === '3 deelvoertuigen')!;
+  expect(big).toMatchObject({ kind: 'bikeshare', source: 'shared-vehicles', props: { bikes: 1, scooters: 2, titles: { en: '3 shared vehicles' } } });
+  expect(big.lat).toBeCloseTo(50.8467, 4);
+  expect(out.find((e) => e !== big)).toMatchObject({ label: '1 deelvoertuig', props: { bikes: 0, titles: { fr: '1 véhicule partagé' } } });
+  expect(JSON.stringify(out)).not.toContain('secret');
+});

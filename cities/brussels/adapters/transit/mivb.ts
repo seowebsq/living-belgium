@@ -19,6 +19,8 @@ import { below, locate, sequences, Tracker, tunnels, type Seq } from './_mivb.ts
  */
 const OPEN = 'https://api-management-discovery-production.azure-api.net/api', KEYED = 'https://api-management-opendata-production.azure-api.net/api', DAY = 24 * 3600e3;
 let seqs: Seq[] = [], lines: Record<string, GtfsRoute & { id: string }> = {}, at = 0; const tracker = new Tracker();
+/** What this feed has read of the network, for the feeds beside it (./mivb-stops.ts): the stops of each line in order, and a line's kind and colour by its number. Empty until the first poll. */
+export const mivbSeqs = () => seqs, mivbLine = (short: string): (GtfsRoute & { id: string }) | undefined => lines[short];
 // where the metro and the trams run under the ground; without the baked file everything stays on the surface
 let under: Partial<Record<string, ReturnType<typeof tunnels>>> | undefined;
 const load = (): NonNullable<typeof under> => { try { const d = JSON.parse(readFileSync(join(tilesDir(), 'rail/under.json'), 'utf8')); return { subway: tunnels(d.subway), lightrail: tunnels(d.tram) }; } catch { return {}; } };
