@@ -19,6 +19,18 @@ export interface City {
   description: string;
   /** IANA time zone the city keeps */
   tz: string;
+  /** language tag for dates, numbers and the page, "nl-BE". Left out, en-US. */
+  locale?: string;
+  /**
+   * The languages the site is offered in, by code ("nl", "fr", "en"); the first is the one a visitor gets whose own is not
+   * among them. Each has its locale and, where it is not the engine's English, its word list (as text.words; it also
+   * carries the city's own texts and its feeds' labels into that language). A visitor's language is the one in the
+   * address (?lang=fr), else the one they chose before, else their browser's. Left out, the site has one language:
+   * `locale` and `text.words`.
+   */
+  languages?: Record<string, { locale: string; words?: Record<string, string> }>;
+  /** 'metric' shows °C, km/h and metres. Left out, °F, mph and feet. */
+  units?: 'metric' | 'imperial';
   /** origin of the local metric frame: x east and z south of here, in metres */
   center: { lat: number; lon: number };
   /** what is baked and what feeds are clipped to */
@@ -65,8 +77,15 @@ export interface City {
     standing?: string;
     /** the local name of the bike share, and of any layer in the Layers panel by its id */
     bikeshare?: string; layers?: Record<string, string>;
+    /** where the city's privacy page is, "/privacy.html" for a file in its static/ folder: linked from About and beside the upload of runs */
+    privacy?: string;
     /** short paragraphs for About, on what else this city has to find */
     more?: string[];
+    /**
+     * The interface in the city's language: the engine's English text → the city's. Looked up whole; a text with
+     * numbers in it is also looked up with each number written as #, and the numbers are put back ("# min ago").
+     */
+    words?: Record<string, string>;
   };
   /** where the code is, for the About panel */
   repo?: string;
@@ -80,6 +99,10 @@ export interface City {
    * under it, and `credit` a [text, address] link to the service that sends the mail.
    */
   newsletter?: { action: string; label: string; tag?: string; note?: string; credit?: [string, string] };
+  /** true leaves a layer out of the Layers panel while there is nothing in it. Left out, an empty layer is listed, greyed. */
+  hideEmptyLayers?: boolean;
+  /** true lets visitors upload a run (a .gpx or .fit file), shown to everyone as a layer: server/src/runs.ts */
+  runs?: boolean;
   /** false takes away the engine's own credit in About: "Built on Living Boston" and "Part of Living World" */
   credit?: boolean;
 }
@@ -124,6 +147,12 @@ export function check(c: any, id: string): City {
   if (!num(b.south, -90, 90) || !num(b.north, -90, 90) || !num(b.west, -180, 180) || !num(b.east, -180, 180) || b.south >= b.north || b.west >= b.east) bad('"bounds" needs south < north and west < east');
   if (c.center.lat < b.south || c.center.lat > b.north || c.center.lon < b.west || c.center.lon > b.east) bad('"center" must lie inside "bounds"');
   try { new Intl.DateTimeFormat('en', { timeZone: c.tz }); } catch { bad(`"tz" is not a time zone name: ${c.tz}`); }
+  if (c.locale !== undefined) try { new Intl.DateTimeFormat(c.locale); } catch { bad(`"locale" is not a language tag: ${c.locale}`); }
+  if (c.units !== undefined && c.units !== 'metric' && c.units !== 'imperial') bad('"units" is "metric" or "imperial"');
+  if (c.languages !== undefined) {
+    const l = c.languages && typeof c.languages === 'object' ? Object.entries(c.languages) : []; if (!l.length) bad('"languages" needs at least one language');
+    for (const [code, v] of l as [string, any][]) { if (!/^[a-z]{2,3}$/.test(code)) bad(`"languages": "${code}" is not a language code`); try { new Intl.DateTimeFormat(v?.locale); } catch { bad(`"languages.${code}.locale" is not a language tag: ${v?.locale}`); } if (typeof v?.locale !== 'string') bad(`"languages.${code}" needs a "locale"`); }
+  }
   if (!c.view?.open || !['x', 'z', 'dist', 'az', 'tilt'].every((k) => typeof c.view.open[k] === 'number')) bad('"view.open" needs x, z, dist, az and tilt');
   const web = (v: unknown) => { try { return typeof v === 'string' && new URL(v).protocol === 'https:'; } catch { return false; } };
   if (c.by !== undefined && (typeof c.by?.name !== 'string' || !c.by.name || (c.by.url !== undefined && !web(c.by.url)))) bad('"by" needs a name, and its "url" must be an https address');
@@ -132,7 +161,19 @@ export function check(c: any, id: string): City {
   const n = c.newsletter;
   if (n !== undefined && (!web(n?.action) || typeof n.label !== 'string' || !n.label || (n.tag !== undefined && !/^[a-z0-9-]+$/.test(n.tag)) || (n.credit !== undefined && !(Array.isArray(n.credit) && typeof n.credit[0] === 'string' && web(n.credit[1]))))) bad('"newsletter" needs an https "action" and a "label"; "tag" is lowercase letters, digits and hyphens; "credit" is [text, https address]');
   if (c.credit !== undefined && typeof c.credit !== 'boolean') bad('"credit" is true or false');
+  if (c.runs !== undefined && typeof c.runs !== 'boolean') bad('"runs" is true or false');
+  if (c.hideEmptyLayers !== undefined && typeof c.hideEmptyLayers !== 'boolean') bad('"hideEmptyLayers" is true or false');
   return c as City;
 }
 
 export const CITY: City = read();
+
+/** A visitor's language among those a city offers: the first of what was asked for that is offered, by its code or the part before a hyphen ("fr-BE" is "fr"); else the city's first. */
+export function pickLanguage(offered: string[], asked: (string | null | undefined)[]): string {
+  for (const a of asked) { if (!a) continue; const c = a.toLowerCase(), hit = offered.find((o) => o === c) ?? offered.find((o) => o === c.split('-')[0]); if (hit) return hit; }
+  return offered[0];
+}
+/** The language, locale and words of a city when no visitor is asking: on the server, and in the page before it runs. */
+export const defaultLanguage = (c: City = CITY) => (c.languages ? Object.keys(c.languages)[0] : (c.locale ?? 'en').split('-')[0]);
+export const defaultLocale = (c: City = CITY) => (c.languages ? Object.values(c.languages)[0].locale : (c.locale ?? 'en-US'));
+export const defaultWords = (c: City = CITY) => (c.languages ? Object.values(c.languages)[0].words : c.text?.words);

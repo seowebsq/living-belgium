@@ -33,12 +33,20 @@ one, and `server/src/core/adapter.ts` for the contract and shared helpers (`csv`
 - Titles are sentence case, concise, and specific: "Orange Line: delays of about 15 minutes", not "ALERT: DELAY".
 - Keep each adapter's live payload bounded (hundreds of items, not tens of thousands). Aggregate or window if necessary.
 
+## What a city can look up about a building
+
+A city may export `BUILDING = { run(lat, lon) }` from `cities/<id>/adapters/civic/_building.ts`. The engine calls it when a
+building's card is opened (`/api/building`, to the nearest 10 m, kept six hours, a few new lookups at a time) and shows what
+comes back under the card: `{ title, rows: [label, value][], links: [text, https address][], source }`, or null for nothing.
+The same rules hold as for a feed: public sources within their terms, and nothing about a person. Vilvoorde's is the example.
+
 ## Props the renderer understands
 
 | kind | props |
 |---|---|
 | any | `color` (hex), `status`, `url`, `image` (https still image URL), `layer` (override layer grouping) |
-| transit | `route`, `to`, `stop`, `occupancy`, `cars`, `dir` |
+| event | `titles: { fr, en, … }`: the title in other languages of the city, shown to a visitor who reads that language |
+| transit | `route`, `to`, `stop`, `occupancy`, `cars`, `dir`, `underground` (true while in a tunnel, for a vehicle with no baked line) |
 | aircraft | `callsign`, `type` (ICAO type code), `typeName`, `category` (ADS-B A1..C3), `onGround`, `vr` (m/s), `squawk`, `from`, `to` |
 | vessel | `class`: cargo·container·tanker·tug·passenger·cruise·ferry·fishing·sailing·pleasure·pilot·research·other; `length`, `beam`, `dest`, `status` |
 | bikeshare | `bikes`, `ebikes`, `docks`, `capacity` |

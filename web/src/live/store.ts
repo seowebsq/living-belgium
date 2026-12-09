@@ -1,9 +1,12 @@
 import type { CityEvent, Delta, Entity, EnvReading, Observation, SourceHealth } from '../../../shared/model.ts';
 
 type Fn = () => void;
+/** An event under its name in the visitor's language, where its feed gave one (`props.titles`, by language). */
+export function titled(e: CityEvent, lang: string): CityEvent { const t = lang && (e.props?.titles as Record<string, unknown> | undefined)?.[lang]; if (typeof t === 'string' && t) e.title = t; return e; }
 /** Client mirror of the server's state, kept in step over Server-Sent Events. */
 export class Live {
   entities = new Map<string, Entity>(); events = new Map<string, CityEvent>(); env = new Map<string, EnvReading>(); obs = new Map<string, Observation>(); health = new Map<string, SourceHealth>();
+  /** the visitor's language, where the city offers several */ lang = '';
   skew = 0; connected = false; lastMsg = 0; private es: EventSource | null = null; private wait = 1000;
   onEntity: ((e: Entity, fresh: boolean) => void)[] = []; onDrop: ((id: string) => void)[] = []; onStatic: Fn[] = []; onEvents: ((added: CityEvent[], snapshot: boolean) => void)[] = []; onEnv: ((k: string) => void)[] = []; onObs: Fn[] = []; onState: Fn[] = []; onReset: Fn[] = [];
   now() { return Date.now() + this.skew; }
@@ -28,7 +31,7 @@ export class Live {
     for (const e of d.up ?? []) { this.entities.set(e.id, e); this.onEntity.forEach((f) => f(e, true)); st = true; }
     for (const p of d.patch ?? []) { const e = this.entities.get(p.id); if (!e) continue; for (const [k, v] of Object.entries(p)) if (v === null) delete (e as any)[k]; else (e as any)[k] = v; this.onEntity.forEach((f) => f(e, false)); if (p.props || p.lat !== undefined) st = true; }
     for (const id of d.del ?? []) { this.entities.delete(id); this.onDrop.forEach((f) => f(id)); st = true; }
-    const added: CityEvent[] = []; for (const e of d.ev ?? []) { if (!this.events.has(e.id)) added.push(e); this.events.set(e.id, e); } for (const id of d.evDel ?? []) this.events.delete(id); if (d.ev || d.evDel || snap) this.onEvents.forEach((f) => f(added, snap));
+    const added: CityEvent[] = []; for (const e of d.ev ?? []) { titled(e, this.lang); if (!this.events.has(e.id)) added.push(e); this.events.set(e.id, e); } for (const id of d.evDel ?? []) this.events.delete(id); if (d.ev || d.evDel || snap) this.onEvents.forEach((f) => f(added, snap));
     for (const r of d.env ?? []) { this.env.set(r.key, r); this.onEnv.forEach((f) => f(r.key)); }
     for (const o of d.obs ?? []) this.obs.set(o.id, o); for (const id of d.obsDel ?? []) this.obs.delete(id); if (d.obs || d.obsDel || snap) this.onObs.forEach((f) => f());
     for (const h of d.health ?? []) this.health.set(h.id, h); if (st) this.onStatic.forEach((f) => f());

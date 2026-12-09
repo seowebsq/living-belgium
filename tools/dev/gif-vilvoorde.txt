@@ -1,0 +1,8 @@
+1open|Living Vilvoorde: de stad in 3D, live
+2ride|Echte treinen en bussen, waar ze nu rijden
+3card|Klik op een gebouw: adres, perceel, bestemming, erfgoed
+4loop|Looproutes om te volgen, en je eigen runs op de kaart
+5past0|De grond in 1712, op de Fricx-kaart
+5past1|Luchtfoto's van 1971 tot vandaag
+5past2|Luchtfoto's van 1971 tot vandaag
+6end|vilvoordecity.vlaanderenvroeger.be

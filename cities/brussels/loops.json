@@ -1,0 +1,109 @@
+{
+ "start": "grote-markt",
+ "reach": 7500,
+ "places": {
+  "grote-markt": [
+   0,
+   0
+  ],
+  "warandepark": [
+   786,
+   -234
+  ],
+  "koninklijk-paleis": [
+   688,
+   -531
+  ],
+  "justitiepaleis": [
+   -63,
+   -1117
+  ],
+  "leopoldpark": [
+   1857,
+   -942
+  ],
+  "jubelpark": [
+   2887,
+   -630
+  ],
+  "kruidtuin": [
+   869,
+   891
+  ],
+  "ter-kamerenbos": [
+   1800,
+   -4462
+  ],
+  "ter-kamerenbos-zuid": [
+   1950,
+   -5100
+  ],
+  "sainctelette": [
+   -380,
+   1490
+  ],
+  "tour-en-taxis": [
+   -398,
+   1989
+  ],
+  "park-van-laken": [
+   -97,
+   4999
+  ],
+  "atomium": [
+   -783,
+   5364
+  ]
+ },
+ "loops": [
+  [
+   "warandepark",
+   "Warandepark en Justitiepaleis",
+   [
+    "grote-markt",
+    "warandepark",
+    "koninklijk-paleis",
+    "justitiepaleis",
+    "grote-markt"
+   ]
+  ],
+  [
+   "jubelpark",
+   "Jubelpark en Leopoldpark",
+   [
+    "grote-markt",
+    "warandepark",
+    "leopoldpark",
+    "jubelpark",
+    "kruidtuin",
+    "grote-markt"
+   ]
+  ],
+  [
+   "ter-kamerenbos",
+   "Naar het Ter Kamerenbos",
+   [
+    "grote-markt",
+    "justitiepaleis",
+    "ter-kamerenbos",
+    "ter-kamerenbos-zuid",
+    "leopoldpark",
+    "warandepark",
+    "grote-markt"
+   ]
+  ],
+  [
+   "kanaal-atomium",
+   "Langs het kanaal naar het Atomium",
+   [
+    "grote-markt",
+    "sainctelette",
+    "tour-en-taxis",
+    "park-van-laken",
+    "atomium",
+    "kruidtuin",
+    "grote-markt"
+   ]
+  ]
+ ]
+}

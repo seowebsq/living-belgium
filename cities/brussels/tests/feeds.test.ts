@@ -1,0 +1,138 @@
+import { expect, it } from 'vitest';
+
+it('turns Villo stations into docks with their bikes', async () => {
+  const { docks } = await import('../adapters/transit/villo.ts');
+  const info = [{ station_id: '2', name: '002 - ELOY', lat: 50.836151, lon: 4.326019, capacity: 25 }, { station_id: '9', name: 'FAR AWAY', lat: 48.85, lon: 2.35, capacity: 10 }, { station_id: '3', name: 'GONE', lat: 50.84, lon: 4.35, capacity: 10 }];
+  const status = [
+    { station_id: '2', num_bikes_available: 11, num_docks_available: 14, is_installed: true, is_renting: true, is_returning: false, last_reported: 1796702559, vehicle_types_available: [{ vehicle_type_id: 'mechanical', count: 5 }, { vehicle_type_id: 'electrical', count: 6 }] },
+    { station_id: '9', num_bikes_available: 1, num_docks_available: 1, is_installed: true, is_renting: true, is_returning: true, last_reported: 1796702559 },
+    { station_id: '3', num_bikes_available: 0, num_docks_available: 0, is_installed: false, is_renting: false, is_returning: false, last_reported: 1796702559 },
+  ];
+  const out = docks(info, status, 1796772652000);
+  expect(out.length).toBe(1);                                              // outside the bounds and not installed are left out
+  expect(out[0]).toMatchObject({ id: 'villo:2', kind: 'bikeshare', label: 'Eloy', t: 1796702559000, basis: 'observed', props: { bikes: 11, ebikes: 6, docks: 14, capacity: 25, status: 'Alleen ophalen' } });
+});
+
+it('gives an air station its newest readings and drops the stale ones', async () => {
+  const { stations } = await import('../adapters/env/air.ts');
+  const now = 1796772000000, H = 3600e3;
+  const s = (id: number, label: string, lon: number, lat: number, ph: string, value: number, age: number) => ({ uom: 'µg/m³', station: { properties: { id, label }, geometry: { coordinates: [lon, lat, 'NaN'] } }, lastValue: { timestamp: now - age, value }, parameters: { phenomenon: { id: ph } } });
+  const out = stations([
+    s(1109, '41B001 - Arts-Loi', 4.3687, 50.8457, '8', 21.52, H), s(1109, '41B001 - Arts-Loi', 4.3687, 50.8457, '8', 99, 2 * H),   // two series: the newer wins
+    s(1109, '41B001 - Arts-Loi', 4.3687, 50.8457, '5', 14, 2 * H), s(1109, '41B001 - Arts-Loi', 4.3687, 50.8457, '7', 40, 5 * H),   // ozone is too old
+    s(1109, '41B001 - Arts-Loi', 4.3687, 50.8457, '10', 0.3, H),                                                                     // carbon monoxide is not asked for
+    s(1738, '42BO01 - Bonheiden', 4.5165, 51.0271, '8', 9, H), s(2000, '41X000 - Stil', 4.35, 50.85, '8', 9, 30 * 24 * H),          // out of bounds; dead
+  ], now);
+  expect(out.length).toBe(1);
+  expect(out[0]).toMatchObject({ id: 'irceline:1109', kind: 'sensor', label: 'Luchtmeetpunt Arts-Loi', t: now - H, basis: 'observed' });
+  expect(out[0].props.readings).toEqual([{ name: 'Stikstofdioxide', value: 21.5, unit: 'µg/m³' }, { name: 'Fijnstof PM10', value: 14, unit: 'µg/m³' }]);
+});
+
+it('shows the roadworks that are on, and a closed street as a closure', async () => {
+  const { works } = await import('../adapters/roads/works.ts');
+  const now = Date.parse('2026-12-09T00:00:00Z');
+  const f = (fid: number, p: object) => ({ geometry: { coordinates: [4.3362, 50.8546] }, properties: { fid, location_fr: 'Chaussée de Gand', location_nl: 'Steenweg op Gent', consequences_nl: 'Versmalde rijstroken | Voetpad versperd | Fietspad versperd', importance: '1', start_time: '2026-12-07T00:00:00Z', end_time: '2026-12-11T23:59:00Z', last_update: '2026-12-07T00:00:00Z', is_active: true, ...p } });
+  const out = works([f(1, {}), f(2, { consequences_nl: 'Beide rijrichtingen afgesloten', importance: '3' }), f(3, { is_active: false }), f(4, { end_time: '2026-12-01T00:00:00Z' }), f(5, { consequences_nl: 'Een of meerdere afgesloten rijstroken' }), f(6, { consequences_nl: 'Een afgesloten rijrichting' })], now);
+  expect(out.map((e) => e.id)).toEqual(['brussels-works:2', 'brussels-works:6', 'brussels-works:1', 'brussels-works:5']);   // closures first; inactive and ended are left out; closed lanes are not a closed street
+  expect(out[0]).toMatchObject({ kind: 'road-closure', severity: 1, title: 'Beide rijrichtingen afgesloten', place: 'Chaussée de Gand - Steenweg op Gent', basis: 'scheduled' });
+  expect(out[2]).toMatchObject({ kind: 'construction', severity: 0, title: 'Versmalde rijstroken, Voetpad versperd, …', start: Date.parse('2026-12-07T00:00:00Z') });
+  expect(out[3].kind).toBe('construction');
+});
+
+it('puts the count of the hour and the day on a bike counter', async () => {
+  const { counters } = await import('../adapters/roads/bike-counters.ts');
+  const dev = (name: string, active: boolean) => ({ geometry: { coordinates: [4.302, 50.8206] }, properties: { device_name: name, active, road_nl: 'Veeweidekaai 11 - 1070 Anderlecht', road_fr: 'Quai de Veeweyde 11 - 1070 Anderlecht' } });
+  const now = Date.parse('2026-12-09T08:30:00+01:00');
+  const out = counters([dev('CAT17', true), dev('OFF1', false), dev('OLD1', true), dev('NONE', true)], { CAT17: { hour_cnt: 14, day_cnt: 120, year_cnt: 652230, cnt_time: '2026/12/09 08:24:02' }, OFF1: { hour_cnt: 1, day_cnt: 1, year_cnt: 1, cnt_time: '2026/12/09 08:24:02' }, OLD1: { hour_cnt: 1, day_cnt: 1, year_cnt: 1, cnt_time: '2026/12/08 08:24:02' } }, now);
+  expect(out.length).toBe(1);                                              // switched off, a day old and without a count are left out
+  expect(out[0]).toMatchObject({ id: 'bike-counters:CAT17', kind: 'sensor', label: 'Fietsteller Quai de Veeweyde - Veeweidekaai', t: Date.parse('2026-12-09T08:24:02+01:00') });
+  expect(out[0].props.readings).toEqual([{ name: 'Fietsers dit uur', value: 14, unit: '' }, { name: 'Fietsers vandaag', value: 120, unit: '' }]);
+});
+
+it('turns Lambert 72 back into degrees', async () => {
+  const { wgs84 } = await import('../adapters/civic/_building.ts');
+  const [lat, lon] = wgs84(153933.5, 179764.06);                            // the address of the building test, the other way
+  expect(lat).toBeCloseTo(50.92817082, 5); expect(lon).toBeCloseTo(4.42470348, 5);
+});
+
+it('shows a report about a public thing and nothing about a person', async () => {
+  const { reports } = await import('../adapters/civic/fixmystreet.ts');
+  const now = Date.parse('2026-12-09T00:30:00+01:00');
+  const r = (id: number, p: object = {}) => ({ id, creationDate: '2026-12-08T23:45:15.186636', status: 'PROCESSING', privateLocation: false, visibility: 'ALL', location: { coordinates: { x: 153452.37, y: 164836.59 }, address: { streetNumber: '184', streetNameFr: 'Chaussée de La Hulpe', streetNameNl: 'Terhulpsesteenweg' } }, category: { nameNl: 'Stadsmeubilair / Paaltje / beschadigd', nameEn: 'Public furniture / Bollard / damaged' }, responsibleDepartment: { contact: { emailAddress: 'x@example.org' } }, ...p });
+  const out = reports([r(1), r(2, { privateLocation: true }), r(3, { visibility: 'OWNER' }), r(4, { category: { nameNl: 'Achtergelaten voertuig / Auto', nameEn: 'Abandoned vehicle / Car' } }), r(5, { creationDate: '2026-12-07T09:00:00' }), r(6, { status: 'CLOSED', category: { nameNl: 'Openbare netheid / Sluikstort', nameEn: 'Public cleanliness / Illegal dumping' } })], now);
+  expect(out.map((e) => e.id)).toEqual(['fixmystreet:1', 'fixmystreet:6']);
+  expect(out[0]).toMatchObject({ kind: '311', title: 'Stadsmeubilair: paaltje', detail: 'Gemeld via Fix My Street, in behandeling', place: 'Chaussée de La Hulpe - Terhulpsesteenweg', severity: 0, basis: 'observed', t: Date.parse('2026-12-08T23:45:15+01:00'), props: { topic: 'other', status: 'in behandeling' } });
+  expect(out[0].lat).toBeCloseTo(50.794, 2); expect(out[0].lon).toBeCloseTo(4.418, 2);
+  expect(out[1]).toMatchObject({ title: 'Openbare netheid: sluikstort', props: { topic: 'litter', status: 'afgehandeld' } });
+  expect(JSON.stringify(out)).not.toMatch(/184|example\.org/);              // no house number, no contact
+});
+
+it('writes a king\'s number in capitals on a Villo station', async () => {
+  const { villoName } = await import('../adapters/transit/villo.ts');
+  expect(villoName('LEOPOLD II')).toBe('Leopold II'); expect(villoName('JOSEPH II / JOZEF II')).toBe('Joseph II / Jozef II'); expect(villoName('LEOPOLD III')).toBe('Leopold III');
+  expect(villoName('CHARLES V / KAREL V')).toBe('Charles V / Karel V'); expect(villoName('002 - ELOY')).toBe('Eloy'); expect(villoName('VIVIER')).toBe('Vivier');
+});
+
+it('keeps the performances of the day from the agenda, with nobody\'s telephone or e-mail', async () => {
+  const { happenings } = await import('../adapters/culture/agenda.ts');
+  const day = '2026-12-09', at = (s: string) => Date.parse(`${day}T${s}+01:00`);
+  const place = (nl: string, fr: string) => ({ location: { lon: 4.3572, lat: 50.8551 }, translations: { nl: { name: nl, email: 'zaal@example.org', phone_contact: '+32 2 000 00 00' }, fr: { name: fr } } });
+  const e = (id: number, cat: string, dates: unknown, o: object = {}) => ({ id, publication_state: 'public', show_in_agenda: true, is_canceled: false, is_online: false, is_soldout: false, is_free: false, last_updated_at: '2026-11-26T01:01:32+01:00', categories: { main: { translations: { en: cat } } }, dates, place: place('Koninklijke Muntschouwburg', 'Théâtre Royal de la Monnaie'), translations: { nl: { name: 'Norma ', agenda_url: 'https://visit.brussels/nl/visitors/agenda/event-detail.' + id, email: 'info@example.org' }, fr: { name: 'Norma' } }, ...o });
+  const d = (start: string, end: string | null, o: object = {}) => ({ day, start, end, is_canceled: false, is_soldout: false, ...o });
+  const out = happenings([
+    e(1, 'Concert', [d('20:00:00', '22:30:00'), { ...d('20:00:00', null), day: '2026-12-10' }], { is_free: true }),
+    e(2, 'Theatre', d('19:00:00', null, { is_soldout: true })),                // one date comes as an object, not a list
+    e(3, 'Cinema', [d('14:00:00', '16:00:00'), d('20:30:00', '22:30:00'), d('20:30:00', '22:30:00')]),    // two showings, one of them given twice, as the service does
+    e(4, 'Clubbing', d('23:00:00', '05:00:00')),                               // ends the next morning
+    e(5, 'Exhibitions', d('10:00:00', '18:00:00')), e(6, 'Festival', d('00:00:00', null)), e(7, 'Concert', d('20:00:00', null), { is_canceled: true }),
+    e(8, 'Concert', d('20:00:00', null, { is_canceled: true })), e(9, 'Concert', d('20:00:00', null), { publication_state: 'option' }), e(10, 'Concert', d('20:00:00', null), { place: { ...place('Ver', 'Loin'), location: { lon: 2.35, lat: 48.85 } } }),
+    e(11, 'Concert', { ...d('20:00:00', null), day: '2026-12-10' }),
+    e(12, 'Cinema', [d('09:00:00', '22:00:00'), ...Array.from({ length: 200 }, (_, i) => ({ ...d('09:00:00', '22:00:00'), day: `2027-01-${i}` }))]),   // on every day of the year: an offer, not a showing
+    e(13, 'Cinema', d('21:00:00', null), { translations: { nl: { name: 'Violette' }, fr: { name: "Changer l'eau des fleurs" }, en: { name: 'Violette ' } } }),
+  ], day);
+  expect(out.map((x) => x.id)).toEqual(['agenda-brussels:3:1400', 'agenda-brussels:2:1900', 'agenda-brussels:1:2000', 'agenda-brussels:3:2030', 'agenda-brussels:13:2100', 'agenda-brussels:4:2300']);
+  // a name is given in another language only where it differs
+  expect(out[4]).toMatchObject({ title: 'Violette', props: { titles: { fr: "Changer l'eau des fleurs" } } }); expect(out[2].props.titles).toBeUndefined();
+  expect(out[2]).toMatchObject({ kind: 'concert', title: 'Norma', place: 'Théâtre Royal de la Monnaie - Koninklijke Muntschouwburg', lat: 50.8551, lon: 4.3572, start: at('20:00:00'), end: at('22:30:00'), basis: 'scheduled', severity: 0, url: 'https://visit.brussels/nl/visitors/agenda/event-detail.1', props: { free: true } });
+  expect(out[1]).toMatchObject({ kind: 'theater', start: at('19:00:00'), props: { status: 'Uitverkocht' } }); expect(out[1].end).toBeUndefined();
+  expect(out[0].kind).toBe('film'); expect(out[5].end).toBe(at('05:00:00') + 86400e3);
+  expect(JSON.stringify(out)).not.toMatch(/example\.org|\+32/);
+});
+
+it('counts the late and cancelled trains of the coming hour on a station\'s board', async () => {
+  const { boardStats } = await import('../../vilvoorde/adapters/transit/nmbs.ts');
+  const now = Date.parse('2026-12-09T12:00:00+01:00'), dep = (min: number, delay = 0, canceled = '0') => ({ time: String(now / 1000 + min * 60), delay: String(delay * 60), canceled });
+  expect(boardStats([dep(5), dep(10, 7), dep(20, 4), dep(30, 83), dep(40, 0, '1'), dep(90, 30), dep(-20, 12)], now)).toEqual({ departures: 5, late: 2, cancelled: 1, worstMin: 83 });
+  expect(boardStats([], now)).toEqual({ departures: 0, late: 0, cancelled: 0, worstMin: 0 });
+});
+
+it('keeps the NMBS\'s disturbances of the last day and leaves planned works out', async () => {
+  const { disturbances } = await import('../adapters/transit/nmbs-alerts.ts');
+  const now = Date.parse('2026-12-09T12:00:00+01:00'), d = (id: string, type: string, ageH: number, title: string) => ({ id, type, title, description: 'Door een <b>storing</b> aan de seininrichting.  Vertragingen mogelijk.', link: 'https://www.belgiantrain.be/nl/x', timestamp: String(Math.round((now - ageH * 3600e3) / 1000)) });
+  const out = disturbances([d('1', 'disturbance', 1, 'Jette - Dendermonde: Verstoord treinverkeer'), d('2', 'planned', 1, 'Hasselt - Genk'), d('3', 'disturbance', 30, 'Oud nieuws')], now);
+  expect(out.length).toBe(1);
+  expect(out[0]).toMatchObject({ id: `nmbs-alerts:${(now - 3600e3) / 1000}`, kind: 'transit-alert', title: 'Jette - Dendermonde: Verstoord treinverkeer', detail: 'Door een storing aan de seininrichting. Vertragingen mogelijk.', t: now - 3600e3, severity: 1, basis: 'observed', url: 'https://www.belgiantrain.be/nl/x' });
+  expect(out[0].lat).toBeUndefined();
+});
+
+it('keeps the MIVB\'s messages that are not long-running works, once each, with their lines', async () => {
+  const { messages } = await import('../adapters/transit/mivb-messages.ts');
+  const m = (id: string, nl: string, lines: string[], priority = 4) => ({ id, type: 'LongText', priority, lines: JSON.stringify(lines.map((x) => ({ id: x }))), points: '[{"id":"1"}]', content: JSON.stringify([{ type: 'Description', text: [{ en: 'en ' + nl, fr: 'fr ' + nl, nl }] }]) });
+  const now = Date.parse('2026-12-09T11:00:00+01:00');
+  const out = messages([
+    m('1', 'Betoging. 9/12 van 12u30 tot 15u, mogelijke storingen op lijnen 12 21.', ['12'], 6), m('2', 'Betoging. 9/12 van 12u30 tot 15u, mogelijke storingen op lijnen 12 21.', ['21'], 6),
+    m('3', 'Werken. Tot eind december, bus 36 omgeleid.', ['36']), m('4', 'Tot 2028, werken. Tram 97 tijdelijk geschrapt.', []), m('5', 'Goede reis op onze lijnen.', ['50'], 9),
+    m('6', 'Match. 10/12, 15.30u-1u, bus 75 omgeleid.', ['75']), { id: '7', content: 'not json', lines: '[]', priority: 4 },
+  ], now);
+  expect(out.map((e) => e.title)).toEqual(['Betoging. 9/12 van 12u30 tot 15u, mogelijke storingen op lijnen 12 21.', 'Match. 10/12, 15.30u-1u, bus 75 omgeleid.']);
+  expect(out[0]).toMatchObject({ kind: 'transit-alert', source: 'mivb-messages', severity: 1, basis: 'observed', props: { lines: '12, 21', today: true } });
+  expect(out[1]).toMatchObject({ severity: 0, props: { lines: '75' } }); expect(out[1].props.today).toBeUndefined();
+  expect(out[0].id).toBe(messages([m('2', 'Betoging. 9/12 van 12u30 tot 15u, mogelijke storingen op lijnen 12 21.', ['21'], 6)], now)[0].id);   // the same text keeps its id whichever stop it hangs at
+});
+
+it("shows an event under its name in the visitor's language, where the feed gave one", async () => {
+  const { titled } = await import('../../../web/src/live/store.ts');
+  const e = { title: 'Violette', props: { titles: { fr: "Changer l'eau des fleurs" } } } as any;
+  expect(titled({ ...e }, 'fr').title).toBe("Changer l'eau des fleurs"); expect(titled({ ...e }, 'en').title).toBe('Violette'); expect(titled({ ...e }, '').title).toBe('Violette');
+  expect(titled({ title: 'A', props: {} } as any, 'fr').title).toBe('A'); expect(titled({ title: 'A', props: { titles: { fr: 7 } } } as any, 'fr').title).toBe('A');
+});

@@ -1,6 +1,8 @@
 /**
  * Give every vertex of the baked buildings the year its building was built, so the page can show the city as it stood in
- * a chosen year.      npx tsx cities/boston/bake/years.ts <OUT> [--look]
+ * a chosen year.      npx tsx cities/boston/bake/years.ts <OUT> [--look] [--records <dir>]
+ * Another city uses it with records of its own: --records says where they are (default <OUT>/r). Brussels does
+ * (cities/brussels/bake/building_years.ts makes its records).
  * Reads the building tiles (b near, m middle, l far) and the records beside them (r/, made by records.py); writes
  * <OUT>/years/<kind>/<tx>_<ty>.bin.gz and <OUT>/years/meta.json. The tiles are not changed.
  *
@@ -15,8 +17,9 @@ import { join } from 'node:path';
 import { decodeTile } from '../../../web/src/engine/codec.ts';
 
 const OUT = process.argv[2], LOOK = process.argv.includes('--look');
+const opt = (n: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : undefined; }, REC = opt('--records') ?? join(OUT, 'r');
 const tile = (kind: string, key: string) => { const f = join(OUT, kind, key + '.bin.gz'); if (!existsSync(f)) return null; const z = gunzipSync(readFileSync(f)); return decodeTile(z.buffer.slice(z.byteOffset, z.byteOffset + z.byteLength) as ArrayBuffer); };
-const records = (key: string): { p: { y?: number }[]; b: number[] } | null => { const f = join(OUT, 'r', key + '.json.gz'); return existsSync(f) ? JSON.parse(gunzipSync(readFileSync(f)).toString()) : null; };
+const records = (key: string): { p: { y?: number }[]; b: number[] } | null => { const f = join(REC, key + '.json.gz'); return existsSync(f) ? JSON.parse(gunzipSync(readFileSync(f)).toString()) : null; };
 
 /** For each vertex, the year of the building it is part of (0 when not known). */
 function years(pos: Int16Array, idx: Uint16Array | Uint32Array, boxes: Float64Array, yearOf: Uint16Array): Uint16Array {

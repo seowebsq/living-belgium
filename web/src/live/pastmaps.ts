@@ -7,7 +7,8 @@ import { toLat, toLon, toX, toZ } from '../../../shared/geo.ts';
  * makers and reach the page through the server, /city/past/<id>/<z>/<x>/<y>.png (or .jpg). Only the tiles in view are held.
  */
 export interface PastMap { id: string; year: number; name: string; credit: string; /** west, south, east, north */ b: [number, number, number, number]; /** least and greatest zoom */ z: [number, number]; photo: boolean }
-const MAX = 40, SEG = 6;
+// SEG: how finely a tile follows the terrain. It has only its small lift to keep it over the ground, so it must follow closely.
+const MAX = 40, SEG = 12;
 
 export class PastMaps {
   maps: PastMap[] = []; current: PastMap | null = null;
@@ -60,8 +61,11 @@ export class PastMaps {
     }
     for (let j = 0; j < SEG; j++) for (let i = 0; i < SEG; i++) { const a = j * (SEG + 1) + i, b = a + 1, c = a + SEG + 1, d = c + 1; I.push(a, c, b, b, c, d); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I);
-    // drawn just over the ground and under everything standing on it
-    const mat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -40 }), mesh = new THREE.Mesh(g, mat); mesh.renderOrder = 1; mesh.frustumCulled = false;
+    // Drawn just over the ground and under everything standing on it. The pull toward the eye is a fixed, small one
+    // (units) and none that grows with the slope of the ground on screen (factor): seen from far and low, that one came
+    // to tens of metres along the line of sight and drew the map over every building lower than a few floors. The
+    // ground itself is pushed back by such a factor (ground.ts), which is what keeps the map clear of it.
+    const mat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -40 }), mesh = new THREE.Mesh(g, mat); mesh.renderOrder = 1; mesh.frustumCulled = false;
     this.tiles.set(key, mesh); this.group.add(mesh);
     const url = `/city/past/${key}.${this.current?.photo ? 'jpg' : 'png'}`, use = (t: THREE.Texture) => { if (this.tiles.get(key) !== mesh) { t.dispose(); (t.image as ImageBitmap)?.close?.(); return; } t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.needsUpdate = true; mat.map = t; mat.opacity = 0.95; mat.needsUpdate = true; }, none = () => { /* no tile here: the ground shows through */ };
     if (this.bitmaps) this.bitmaps.load(url, (bmp) => { const t = new THREE.Texture(bmp as unknown as HTMLImageElement); t.flipY = false; use(t); }, undefined, none); else this.loader.load(url, use, undefined, none);

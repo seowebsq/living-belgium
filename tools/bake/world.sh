@@ -8,8 +8,10 @@ set -e
 : "${ROOT:?run this with: npm run bake}"; cd "$ROOT"; B=tools/bake; C=cities/$CITY
 mkdir -p "$G/osm" "$G/overture" "$G/ras" "$G/misc" "$OUT" "$ROOT/data"
 V=$ROOT/.geo/venv-world
-[ -x "$V/bin/python" ] || { uv venv -q --python 3.12 "$V"; uv pip install -q --python "$V/bin/python" -r $B/requirements.txt; }
-PY=$V/bin/python
+# on Windows a virtual environment keeps python in Scripts, not in bin
+pybin() { if [ -d "$V/Scripts" ]; then echo "$V/Scripts/python"; else echo "$V/bin/python"; fi; }
+[ -x "$(pybin)" ] || { uv venv -q --python 3.12 "$V"; uv pip install -q --python "$(pybin)" -r $B/requirements.txt; }
+PY=$(pybin)
 [ -f "$C/bake.json" ] || { echo "$C/bake.json is missing: it names the OpenStreetMap extract to build from (see docs/NEW_CITY.md)"; exit 1; }
 cfg() { "$PY" -c "import json,sys; v=json.load(open('$C/bake.json')).get(sys.argv[1]); print('\n'.join(v) if isinstance(v,list) else (v or ''))" "$1"; }
 get() { [ -s "$2" ] || { echo "downloading $1"; curl -fSL --retry 3 -o "$2.part" "$1" && mv "$2.part" "$2"; }; }

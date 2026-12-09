@@ -17,12 +17,15 @@ import { App, VIEWS, type Poi } from './ui/app.ts';
 import { Clock } from './ui/clock.ts';
 import { Labels, type Place } from './ui/labels.ts';
 import { toX, toZ } from '../../shared/geo.ts';
-import { h, hourIn } from './ui/dom.ts';
+import { LANG, h, hourIn, tr } from './ui/dom.ts';
+if (LANG) document.documentElement.lang = LANG;
+import { forgetKeeper, keeperToken, nearestRun, removeAny } from './live/runs.ts';
+import { Replay } from './live/replay.ts';
 import { CITY } from '../../shared/city.ts';
 const SQUARES = CITY.labels?.squares ? new RegExp(CITY.labels.squares) : null;
 
 const boot = document.querySelector('.boot') as HTMLElement, ink = boot.querySelector('.ink') as SVGPathElement;
-const prog = (s: string, k: number) => { boot.querySelector('p')!.textContent = s; ink.style.strokeDashoffset = String(1 - Math.min(1, k)); };
+const prog = (s: string, k: number) => { boot.querySelector('p')!.textContent = tr(s); ink.style.strokeDashoffset = String(1 - Math.min(1, k)); };
 prog('Laying out the streets', 0.06);
 /** Shown when the city cannot run here: the film, and a way to try anyway. */
 function fallback(why: string, retry: boolean): never {
@@ -42,7 +45,7 @@ const OPENING = isPhone() ? CITY.view.openPhone ?? CITY.view.open : CITY.view.op
 const hash = /^#([-\d.]+),([-\d.]+),([\d.]+),([-\d.]+),([\d.]+)/.exec(location.hash); en.rig.snap(hash ? { x: +hash[1], z: +hash[2], dist: +hash[3], az: +hash[4], tilt: +hash[5] } : { ...OPENING, ...OPEN_FROM });
 try { await en.city.init((s) => prog(s === 'terrain' ? 'Raising the land' : s, 0.3)); } catch (e) { prog('The city files could not be loaded. Retrying shortly.', 0.06); setTimeout(() => location.reload(), 12000); throw e; }
 prog('Finding everyone', 0.5);
-const live = new Live(), fleet = new Fleet(en), world = new World(en, live, fleet), weather = new Weather(en), labels = new Labels(en), clock = new Clock(live, fleet, world); world.time = () => clock.now();
+const live = new Live(); live.lang = LANG; const fleet = new Fleet(en), world = new World(en, live, fleet), weather = new Weather(en), labels = new Labels(en), clock = new Clock(live, fleet, world); world.time = () => clock.now();
 document.body.insertBefore(labels.el, document.getElementById('ui')); labels.on = pref('labels', true);
 // radar drape
 const radar = () => { const on = layer('radar').on, r: any = live.get('radar'), m = weather.radar, u = r?.url, b = r?.bounds; m.visible = false; if (!on || !u || !b || u.includes('{')) return; const [w, s, e, n] = Array.isArray(b) ? b : [b.west, b.south, b.east, b.north]; new THREE.TextureLoader().load('/api/img?u=' + encodeURIComponent(u), (t) => { (m.material as THREE.ShaderMaterial).uniforms.t.value?.dispose?.(); (m.material as THREE.ShaderMaterial).uniforms.t.value = t; const x0 = toX(w), x1 = toX(e), z0 = toZ(n), z1 = toZ(s); m.position.set((x0 + x1) / 2, 900, (z0 + z1) / 2); m.scale.set(x1 - x0, 1, z1 - z0); m.visible = layer('radar').on; }); };
@@ -52,8 +55,10 @@ const drawHood = (r: [number, number][] | null) => { hoodLine.visible = !!r; if 
 const future = new Future(en.scene); void future.load().then((any) => { if (any && app.wantsFuture()) void future.show(true); });
 const tours = new Tours(en.scene, (x, z) => en.city.height(x, z)); void tours.load();
 const past = new PastMaps(en.scene, (x, z) => en.city.height(x, z), () => ({ x: en.rig.pose.x, z: en.rig.pose.z, mpp: en.mpp })); void past.load(); setInterval(() => { if (past.current) past.update(); }, 400);
-const overlays = new Overlays(en.scene, (x, z) => en.city.height(x, z)); void overlays.load().then((any) => { if (any) overlays.sync(); });
-const app = new App(en, live, fleet, world, clock, { radar, drawHood, plain: (v) => (U.uPlain.value = v ? 1 : 0), overlays: () => overlays.sync(), past, future, tours }); app.learnYears(); app.hoods = en.city.meta.hoods; app.labelsOn = () => labels.on; app.setLabels = (v) => { labels.on = v; try { localStorage.setItem('lb.labels', JSON.stringify(v)); } catch { /* ignore */ } };
+const overlays = new Overlays(en.scene, (x, z) => en.city.height(x, z)); if (CITY.runs) overlays.addLive({ id: 'shared-runs', name: 'Runs from visitors', color: '#ff5a3c', group: 'Streets' }, '/api/runs', true); void overlays.load().then(() => overlays.sync());
+const app = new App(en, live, fleet, world, clock, { radar, drawHood, plain: (v) => (U.uPlain.value = v ? 1 : 0), overlays: () => overlays.sync(), runs: () => overlays.refresh('shared-runs'), replay: (l, own = true) => replay.play(l, () => app.say(own ? 'That was your run' : 'That was the loop'), !own), replayShown: () => replay.shown, replayHide: () => replay.stop(), past, future, tours });
+// running loops a city suggests (cities/<id>/bake: routes/routes.json), listed under Places. Quiet in a city that has none.
+void fetch('/city/routes/routes.json', { priority: 'low' }).then((r) => (r.ok ? r.json() : null)).then((d) => { if (Array.isArray(d?.routes)) app.loops = d.routes; }, () => {}); app.learnYears(); app.hoods = en.city.meta.hoods; app.labelsOn = () => labels.on; app.setLabels = (v) => { labels.on = v; try { localStorage.setItem('lb.labels', JSON.stringify(v)); } catch { /* ignore */ } };
 fetch('/api/sources', { priority: 'low' }).then((r) => r.json()).then((l) => app.setNames(l)).catch(() => {});
 fetch('/city/places.json?v=' + en.city.version, { priority: 'low' }).then((r) => r.json()).then((d) => {
   const L: Place[] = [], K: Record<string, string> = { museum: 'Museum', attraction: 'Attraction', theatre: 'Theater', library: 'Library', university: 'University', college: 'College', hospital: 'Hospital', stadium: 'Stadium', park: 'Park', station: 'Station', lighthouse: 'Lighthouse', peak: 'Hill', bay: 'Water', monument: 'Monument', memorial: 'Memorial', fort: 'Fort', aerodrome: 'Airport', terminal: 'Airport terminal', place_of_worship: 'Place of worship', hotel: 'Hotel', artwork: 'Public art', townhall: 'City or town hall', courthouse: 'Courthouse' };
@@ -92,7 +97,15 @@ setTimeout(() => { if (!boot.classList.contains('out')) openUp(2.5); }, 15000);
 // -------------------------------------------------------------- pointing at things
 const at = (e: PointerEvent | MouseEvent) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top] as const; }; let hov = 0;
 canvas.addEventListener('pointermove', (e) => { if (e.buttons || performance.now() - hov < 40) return; hov = performance.now(); const [x, y] = at(e), m = world.pick(x, y), t = m ? null : fleet.pick(x, y, en.rig.cam, canvas.clientWidth, canvas.clientHeight); world.hover = m?.id ?? null; fleet.hover = t?.e.id ?? null; canvas.classList.toggle('hit', !!(m || t)); canvas.title = m ? (m.ev?.title ?? m.e?.label ?? '') : t ? t.e.label : ''; });
-canvas.addEventListener('click', (e) => { if (en.rig.wasDrag) return; const [x, y] = at(e), m = world.pick(x, y); if (m) { app.select({ t: m.ev ? 'event' : 'entity', id: m.id }); return; } const t = fleet.pick(x, y, en.rig.cam, canvas.clientWidth, canvas.clientHeight); if (t) { app.select({ t: 'entity', id: t.e.id }); return; } const ray = en.mpp < 5 ? en.rig.ray(e.clientX, e.clientY) : null, b = ray ? en.city.pick(ray) : null, f = ray ? future.pick(ray) : null; if (f && (!b || f.dist <= ray!.origin.distanceTo(b.point))) app.select({ t: 'building', name: f.m.n, x: (f.m.b[0] + f.m.b[2]) / 2, z: (f.m.b[1] + f.m.b[3]) / 2, top: f.m.b[5], base: f.m.b[4], kick: f.m.s ? 'Under construction' : 'Approved, not yet built', prov: future.credit ? `Form: ${future.credit}` : undefined, rec: { d: f.m.p } }); else if (b) app.select({ t: 'building', id: b.id, name: b.name, x: b.x, z: b.z, top: b.top, base: b.base }); else app.select(null); });
+const replay = new Replay(en.scene, (x, z) => en.city.height(x, z), en.rig, () => {}); en.onFrame.push((dt) => replay.tick(dt));
+// the keeper of the site (opened with ?admin) clicks a run to take it away for everyone
+const keeper = CITY.runs ? keeperToken(tr('The token that removes runs (RUNS_ADMIN_TOKEN):')) : null; let allRuns: { lines: number[][]; ids: string[] } | null = null;
+const learnRuns = () => fetch('/api/runs', { cache: 'no-store', headers: { 'x-run-token': keeper! } }).then((r) => r.json()).then((d) => { if (d.ids) { allRuns = d; app.say('Click a run to remove it'); } else { forgetKeeper(); app.say('That token does not remove runs. Open the page again to give another.'); } }, () => {}); if (keeper) void learnRuns();
+/** Where a click meets the ground: the terrain is stepped down to, since it is not flat. */
+const groundUnder = (ray: THREE.Ray) => { const p = new THREE.Vector3(); let y = 0; for (let i = 0; i < 4; i++) { const t = (y - ray.origin.y) / ray.direction.y; if (!(t > 0) || !Number.isFinite(t)) return null; ray.at(t, p); y = en.city.height(p.x, p.z); } return p; };
+canvas.addEventListener('click', (e) => { if (en.rig.wasDrag) return;
+  if (keeper && allRuns && layer('o:shared-runs')?.on) { const g = groundUnder(en.rig.ray(e.clientX, e.clientY)), id = g && nearestRun(allRuns, g.x, -g.z, Math.max(30, en.mpp * 8)); if (id) { if (confirm(tr('Remove this run for everyone?'))) void removeAny(id, keeper).then((ok) => { if (!ok) { forgetKeeper(); app.say('That token does not remove runs. Open the page again to give another.'); return; } app.say('Run removed'); void fetch('/api/runs', { cache: 'no-store', headers: { 'x-run-token': keeper } }).then((r) => r.json()).then((d) => { if (d.ids) allRuns = d; }, () => {}); overlays.refresh('shared-runs'); }, () => app.say('The run could not be removed. Try again later.')); return; } }
+  const [x, y] = at(e), m = world.pick(x, y); if (m) { app.select({ t: m.ev ? 'event' : 'entity', id: m.id }); return; } const t = fleet.pick(x, y, en.rig.cam, canvas.clientWidth, canvas.clientHeight); if (t) { app.select({ t: 'entity', id: t.e.id }); return; } const ray = en.mpp < 5 ? en.rig.ray(e.clientX, e.clientY) : null, b = ray ? en.city.pick(ray) : null, f = ray ? future.pick(ray) : null; if (f && (!b || f.dist <= ray!.origin.distanceTo(b.point))) app.select({ t: 'building', name: f.m.n, x: (f.m.b[0] + f.m.b[2]) / 2, z: (f.m.b[1] + f.m.b[3]) / 2, top: f.m.b[5], base: f.m.b[4], kick: f.m.s ? 'Under construction' : 'Approved, not yet built', prov: future.credit ? `Form: ${future.credit}` : undefined, rec: { d: f.m.p } }); else if (b) app.select({ t: 'building', id: b.id, name: b.name, x: b.x, z: b.z, top: b.top, base: b.base }); else app.select(null); });
 canvas.addEventListener('dblclick', (e) => { const p = en.city.ground(en.rig.ray(e.clientX, e.clientY)); const [x, y] = at(e), t = fleet.pick(x, y, en.rig.cam, canvas.clientWidth, canvas.clientHeight); if (t) { app.select({ t: 'entity', id: t.e.id }); app.follow(); } else if (p) en.rig.flyTo({ x: p.x, z: p.z, dist: Math.max(400, en.rig.goal.dist * 0.5) }); });
 canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); try { sessionStorage.setItem('lb.lost', String(+(sess('lost') ?? 0) + 1)); sessionStorage.removeItem('lb.force'); } catch { /* ignore */ } setTimeout(() => location.reload(), 1200); });
 en.start(); (window as any).lb = { e: en, U, live, fleet, world, app, clock, labels, weather };

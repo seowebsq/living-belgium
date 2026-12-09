@@ -1,0 +1,5 @@
+{
+  "osm": "https://download.geofabrik.de/europe/belgium-latest.osm.pbf",
+  "gtfs": [],
+  "busVariants": 4
+}

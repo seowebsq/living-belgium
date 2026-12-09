@@ -1,6 +1,8 @@
 """Transit lines with elevation, from the GTFS files the city lists in bake.json -> city/shapes.json
 
 bake.json:  "gtfs": ["https://.../gtfs.zip", ...]   (tools/bake/world.sh downloads them to .geo/<city>/misc/gtfs_<n>.zip)
+            "busVariants": 4     how many of a route's courses are kept for each direction, commonest first (1 when
+                                  left out). More of them puts more buses on a line where routes branch or divert.
 Rail, metro and tram routes are keyed by route_id, buses by their short name: a vehicle feed that reports the same
 route_id has its trains drawn on these lines."""
 import sys, os, re, json, csv, io, zipfile, gzip, collections, numpy as np, shapely
@@ -26,6 +28,8 @@ def height(x, n):
     return (HG[j, i] * (1 - a) + HG[j, i + 1] * a) * (1 - b) + (HG[j + 1, i] * (1 - a) + HG[j + 1, i + 1] * a) * b
 
 LIMIT = box(X0 - 2000, N0 - 2000, X1 + 2000, N1 + 2000)
+try: VARIANTS = max(1, int(json.load(open(os.path.join(CITY_DIR, 'bake.json'), encoding='utf8')).get('busVariants', 1)))
+except (OSError, ValueError): VARIANTS = 1
 rail, bus = {}, {}
 
 def clip_ls(g):
@@ -63,8 +67,7 @@ def load_gtfs(zip_path):
         by_rd[key][sid] += 1
     want = collections.defaultdict(list)
     for (rname, d, rid), cnt in by_rd.items():
-        top_sid = cnt.most_common(1)[0][0]
-        want[top_sid].append((rname, int(d) if d.isdigit() else 0, rid))
+        for top_sid, _ in cnt.most_common(VARIANTS): want[top_sid].append((rname, int(d) if d.isdigit() else 0, rid))
 
     pts = collections.defaultdict(list)
     for r in rd('shapes.txt'):
@@ -84,7 +87,7 @@ def load_gtfs(zip_path):
         for seg in clip_ls(raw):
             g = seg.simplify(4)
             for rname, d, rid in want[sid]:
-                if any(g.hausdorff_distance(o) < 40 for o in seen[rname, d]) or len(seen[rname, d]) >= 3:
+                if any(g.hausdorff_distance(o) < 40 for o in seen[rname, d]) or len(seen[rname, d]) >= 3 * VARIANTS:
                     continue
                 seen[rname, d].append(g)
                 r = routes[rid]; mode = kind(r.get('route_type'))

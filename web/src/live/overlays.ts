@@ -9,10 +9,12 @@ import { LAYERS, addLayer, type Layer } from './layers.ts';
  * They are drawn over the city and show through it: most of them are under the ground or not there yet. Lines are a few
  * pixels wide whatever the distance, with a faint wider band behind, since a hairline is lost against streets and roofs.
  */
+/** colour, width in pixels and opacity of a line by how much it is used: once, a few times, often, most */
+const HEAT: [string, number, number][] = [['#a8281c', 2, 0.75], ['#ff6a3c', 3, 0.95], ['#ffd24a', 4, 1], ['#ffffff', 5.5, 1]];
 interface OverlayInfo { id: string; name: string; color: string; group?: Layer['group']; note?: string }
 
 export class Overlays {
-  private objs = new Map<string, THREE.Object3D | 'loading'>(); private v = '';
+  private objs = new Map<string, THREE.Object3D | 'loading'>(); private v = ''; private urls = new Map<string, string>();
   constructor(private scene: THREE.Scene, private height: (x: number, z: number) => number) {}
 
   /** Read the list and add its layers. Quiet in a city that has none. */
@@ -23,6 +25,11 @@ export class Overlays {
       return m.overlays.length > 0;
     } catch { return false; }
   }
+
+  /** A layer whose lines the server keeps and that can change while the page is open, such as the runs visitors upload. */
+  addLive(o: OverlayInfo, url: string, on = false) { this.urls.set(o.id, url); addLayer({ id: 'o:' + o.id, name: o.name, group: o.group ?? 'Under the city', on, icon: 'dot', color: o.color, far: 99, note: o.note, overlay: o.id }); }
+  /** Fetch a live layer again. */
+  refresh(id: string) { const o = this.objs.get(id); if (o === 'loading') return; if (o) { this.scene.remove(o); o.traverse((m: any) => { m.geometry?.dispose(); m.material?.dispose(); }); } this.objs.delete(id); this.sync(); }
 
   /** Show what is switched on, fetching each the first time. */
   sync() {
@@ -35,9 +42,11 @@ export class Overlays {
 
   private async build(l: Layer): Promise<THREE.Object3D | null> {
     try {
-      const r = await fetch(`/city/o/${l.overlay}.json?v=${this.v}`); if (!r.ok) return null; const d = (await r.json()) as { lines?: number[][]; points?: number[] };
-      const g = new THREE.Group(), col = new THREE.Color(l.color), P: number[] = [], at = (x: number, n: number, up: number) => { P.push(x, this.height(x, -n) + up, -n); };
+      const r = await fetch(this.urls.get(l.overlay!) ?? `/city/o/${l.overlay}.json?v=${this.v}`); if (!r.ok) return null; const d = (await r.json()) as { lines?: number[][]; points?: number[]; classes?: number[][][] };
+      const g = new THREE.Group(), col = new THREE.Color(l.color); let P: number[] = []; const at = (x: number, n: number, up: number) => { P.push(x, this.height(x, -n) + up, -n); };
       // long runs are cut every 40 m so they follow the ground instead of cutting through hills
+      // lines sorted by how much they are used (the runs visitors upload): one pass each, brighter and wider the more
+      (d.classes ?? []).forEach((ls, k) => { P = []; for (const s of ls) for (let i = 0; i + 3 < s.length; i += 2) { at(s[i], s[i + 1], 2.5); at(s[i + 2], s[i + 3], 2.5); } const [c, w, a] = HEAT[Math.min(k, HEAT.length - 1)]; if (P.length) { const m = new LineSegments2(new LineSegmentsGeometry().setPositions(P), new LineMaterial({ color: new THREE.Color(c), linewidth: w, transparent: true, opacity: a, depthTest: false, depthWrite: false })); m.renderOrder = 45 + k; m.frustumCulled = false; g.add(m); } }); P = [];
       for (const s of d.lines ?? []) for (let i = 0; i + 3 < s.length; i += 2) { const k = Math.max(1, Math.ceil(Math.hypot(s[i + 2] - s[i], s[i + 3] - s[i + 1]) / 40)); for (let j = 0; j < k; j++) for (const f of [j / k, (j + 1) / k]) at(s[i] + (s[i + 2] - s[i]) * f, s[i + 1] + (s[i + 3] - s[i + 1]) * f, 2.5); }
       if (P.length) { const geo = new LineSegmentsGeometry().setPositions(P); for (const [w, a] of [[7, 0.22], [2.6, 0.96]]) { const m = new LineSegments2(geo, new LineMaterial({ color: col, linewidth: w, transparent: true, opacity: a, depthTest: false, depthWrite: false })); m.renderOrder = 45; m.frustumCulled = false; g.add(m); } }
       const Q: number[] = []; for (let i = 0; i + 1 < (d.points?.length ?? 0); i += 2) { const x = d.points![i], n = d.points![i + 1]; Q.push(x, this.height(x, -n) + 3, -n); }

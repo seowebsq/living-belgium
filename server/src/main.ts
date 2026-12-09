@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { brotliCompressSync, constants, gunzipSync, gzip, gzipSync } from 'node:zlib';
 import { promisify } from 'node:util';
-import type { Entity } from '../../shared/model.ts';
+import { inBounds, type Entity } from '../../shared/model.ts';
 import { Busy, BodyCache, clientKey, Gate, RateLimiter } from './core/guard.ts';
 import { installLog } from './core/log.ts';
 import { startWatchdog } from './core/watchdog.ts';
@@ -18,6 +18,7 @@ import { Runner } from './core/runtime.ts';
 import { Store } from './core/store.ts';
 import { userAgent } from './core/http.ts';
 import { Intelligence } from './intel/engine.ts';
+import { MAX_BODY, Runs } from './runs.ts';
 
 loadEnv(); installLog(); startWatchdog();
 const gz = promisify(gzip);
@@ -30,6 +31,7 @@ let db: Db | null = null;
 try { db = new Db(join(DATA, 'living.db')); } catch (e) { console.error('history disabled:', e); }
 // History belongs to one place. A data folder first filled by another city is refused, not mixed in.
 { const was = db?.kvGet('city'); if (was && was !== CITY.id) { console.error(`${DATA} holds the history of "${was}", and this is "${CITY.id}". Set DATA_DIR to another folder, or remove this one.`); process.exit(1); } if (db && !was) db.kvSet('city', CITY.id); }
+const runs = CITY.runs && db ? new Runs(db.db) : null;
 const registry = loadRegistry();
 const skip = (process.env.DISABLE_ADAPTERS ?? '').split(',').filter(Boolean).map((s) => new RegExp(s.trim()));
 const adapters = (await loadAdapters()).filter((a) => !skip.some((r) => r.test(a.id)));
@@ -90,7 +92,8 @@ function index(req: IncomingMessage, res: ServerResponse) {
   res.writeHead(200, { ...SECURITY, 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'content-security-policy': CSP, 'content-length': String(indexHtml.length) }); res.end(req.method === 'HEAD' ? undefined : indexHtml);
 }
 function file(req: IncomingMessage, res: ServerResponse, u: URL) {
-  let rel = ''; try { rel = normalize(decodeURIComponent(u.pathname)).replace(/^([/\\])+/, ''); } catch { res.writeHead(400).end(); return; }
+  // on Windows normalize turns / into \, and the paths below are matched with /
+  let rel = ''; try { rel = normalize(decodeURIComponent(u.pathname)).replace(/\\/g, '/').replace(/^\/+/, ''); } catch { res.writeHead(400).end(); return; }
   if (rel.includes('\0') || rel.split(/[/\\]/).includes('..')) { res.writeHead(400).end(); return; }
   const city = rel.startsWith('city/'), key = clientKey(req, TRUST); if (!allow(key, city || rel.startsWith('assets/') ? 'tiles' : 'page')) return tooMany(res);
   if (rel === '' || rel === 'index.html') return stat(join(DIST, 'index.html')) ? index(req, res) : void res.writeHead(503, { 'content-type': 'text/plain' }).end('not built yet: npm run build');
@@ -123,11 +126,13 @@ function cached<T>(key: string, ttl: number, fn: () => Promise<T>): Promise<T> {
   return v;
 }
 let predictBudget = 3; setInterval(() => { predictBudget = Math.min(3, predictBudget + 1); }, 20000);
+/** new lookups of a building the city may make of its sources: six at once, two more every 20 seconds */
+let buildBudget = 6; setInterval(() => { buildBudget = Math.min(6, buildBudget + 2); }, 20000);
 
 const num = (v: string | null, d: number) => { const n = Number(v); return v && Number.isFinite(n) ? n : d; };
 async function api(req: IncomingMessage, res: ServerResponse, u: URL) {
   const q = u.searchParams;
-  const key = clientKey(req, TRUST), P = u.pathname, cls = P === '/api/stream' ? 'stream' : P.startsWith('/api/history/') || P === '/api/snapshot' ? 'history' : P === '/api/predictions' || P === '/api/img' ? 'lookup' : 'api';
+  const key = clientKey(req, TRUST), P = u.pathname, cls = P === '/api/stream' ? 'stream' : P.startsWith('/api/history/') || P === '/api/snapshot' ? 'history' : P === '/api/predictions' || P === '/api/img' || P === '/api/building' ? 'lookup' : 'api';
   if (P !== '/api/health' && !allow(key, cls)) return tooMany(res);
   switch (u.pathname) {
     case '/api/stream': if (streams.open(req, res, key) === 'full') tooMany(res, 30); return;
@@ -170,11 +175,37 @@ async function api(req: IncomingMessage, res: ServerResponse, u: URL) {
       return send(req, res, await cached('p:' + id, 25000, () => { predictBudget--; return p.run(r.ctx, id); }));
     }
     case '/api/img': return image(req, res, q);
+    case '/api/building': {
+      // what a city can look up about the building at a place, in adapters/civic/_building.ts: asked for when a card is opened, to the nearest 10 m, and kept six hours
+      const lat = num(q.get('lat'), NaN), lon = num(q.get('lon'), NaN); if (!Number.isFinite(lat) || !Number.isFinite(lon) || !inBounds(lat, lon)) return send(req, res, { error: 'lat and lon inside the map required' }, 400);
+      const b = await cityHelper<{ run(lat: number, lon: number, lang?: string): Promise<unknown> }>('adapters/civic/_building.ts', 'BUILDING'); if (!b) return send(req, res, {}, 200, 'public, max-age=86400');
+      // the reader's language, for a city whose sources name things in more than one
+      const lang = /^[a-z]{2}$/.test(q.get('lang') ?? '') ? q.get('lang')! : '', k = `bld:${lang}:${lat.toFixed(4)},${lon.toFixed(4)}`, hit = memo.get(k);
+      if (!(hit && Date.now() - hit.at < 6 * 3600e3) && buildBudget <= 0) return send(req, res, { error: 'busy' }, 429);
+      return send(req, res, (await cached(k, 6 * 3600e3, () => { buildBudget--; return relay.run(() => b.run(+lat.toFixed(4), +lon.toFixed(4), lang || undefined)); })) ?? {}, 200, 'public, max-age=3600');
+    }
+    case '/api/runs': {
+      if (!runs) break;
+      if (req.method === 'POST') {
+        if (!/^application\/json\b/.test(String(req.headers['content-type'] ?? ''))) return send(req, res, { error: 'json only' }, 415);
+        if (+(req.headers['content-length'] ?? 0) > MAX_BODY) return send(req, res, { error: 'too large' }, 413);
+        let j: any; try { j = JSON.parse((await readBody(req, MAX_BODY)).toString('utf8')); } catch { return send(req, res, { error: 'bad body' }, 400); }
+        const r = runs.add(j?.points, key); return send(req, res, r, 'error' in r ? r.status : 201);
+      }
+      if (req.method === 'DELETE') { const ok = runs.remove(q.get('id') ?? '', String(req.headers['x-run-token'] ?? '')); return send(req, res, { ok }, ok ? 200 : 403); }
+      // a sender asks for their own run back, to watch it again
+      if (q.get('id')) { const l = runs.one(q.get('id')!, String(req.headers['x-run-token'] ?? '')); return l ? send(req, res, { lines: l }) : send(req, res, { error: 'not found' }, 403); }
+      // the keeper, with the token, gets the runs one by one; everyone else how often each stretch is run
+      if (runs.keeper(String(req.headers['x-run-token'] ?? ''))) return send(req, res, JSON.parse(runs.list()));
+      return body(res, await cachedBody('runs' + runs.v, 3600e3, () => gz(runs.heat())), 'no-cache');
+    }
   }
   send(req, res, { error: 'not found' }, 404);
 }
 
 const cachedBody = (k: string, ttl: number, fn: () => Promise<Buffer>) => cached('body:' + k, ttl, fn);
+/** What a visitor sends, up to `max` bytes; more than that ends the connection. */
+const readBody = (req: IncomingMessage, max: number) => new Promise<Buffer>((ok, no) => { const c: Buffer[] = []; let n = 0; req.on('data', (d: Buffer) => { n += d.length; if (n > max) { no(new Error('too large')); req.destroy(); } else c.push(d); }); req.on('end', () => ok(Buffer.concat(c))); req.on('error', no); });
 const body = (res: ServerResponse, b: Buffer, cache: string) => { res.writeHead(200, { ...SECURITY, 'content-type': 'application/json', 'content-encoding': 'gzip', 'content-length': String(b.length), 'cache-control': cache }); res.end(b); };
 
 /** Image relay for radar frames and cameras. Only URLs that live data already references are allowed. */
@@ -278,7 +309,8 @@ function allowedImage(url: string) {
 
 const server = createServer({ keepAliveTimeout: 65000, headersTimeout: 15000, requestTimeout: 20000, maxHeaderSize: 16384 }, (req, res) => {
   tally.req++; let u: URL; try { u = new URL(req.url ?? '/', 'http://x'); } catch { res.writeHead(400).end(); return; }
-  if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405).end(); return; }
+  // the one thing a visitor may send or take back is a run, where the city allows it
+  if (req.method !== 'GET' && req.method !== 'HEAD' && !(runs && u.pathname === '/api/runs' && (req.method === 'POST' || req.method === 'DELETE'))) { res.writeHead(405).end(); return; }
   const fail = (e: unknown) => { if (e instanceof Busy) return res.headersSent ? void res.destroy() : tooMany(res, 5); tally.err++; console.error(u.pathname, e); if (!res.headersSent) send(req, res, { error: 'internal' }, 500); else res.destroy(); };
   if (u.pathname.startsWith('/api/')) api(req, res, u).catch(fail); else try { file(req, res, u); } catch (e) { fail(e); }
 });

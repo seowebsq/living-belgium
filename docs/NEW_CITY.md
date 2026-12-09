@@ -248,6 +248,6 @@ removes the files that moved.
 - **Features of your own.** A city can add feeds, rules, words and pictures, but not its own server routes or panels.
 - **Country-wide feeds.** Weather alerts, tide predictions and river gauges are still inside Boston's folder, written for the United States.
 - **Northern temperate seasons.** Leaves and snow follow a calendar tuned on Boston. A southern city will have its seasons reversed.
-- **English, and Boston's habits.** The interface is in English, temperatures in Fahrenheit, cars on the right.
+- **Boston's habits.** Cars on the right. The interface is in English and Fahrenheit unless `city.json` says otherwise: `units`, and either `locale` with `text.words` for one language or `languages` for several, with a switch (Vilvoorde and Brussels are the examples). Text the server writes stays English.
 - **Replayed transit.** Playback draws past vehicles on their lines using Boston's route names.
 - **Some of Boston's vocabulary.** The model still has Silver Line and Amtrak as kinds of vehicle, and cards know the Green Line's branches.

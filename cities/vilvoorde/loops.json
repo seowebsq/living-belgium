@@ -1,0 +1,105 @@
+{
+ "start": "markt",
+ "places": {
+  "markt": [
+   -450,
+   70
+  ],
+  "station": [
+   237,
+   -391
+  ],
+  "hanssenspark": [
+   -19,
+   -432
+  ],
+  "tuchthuisbrug": [
+   -406,
+   -296
+  ],
+  "europabrug": [
+   -710,
+   -331
+  ],
+  "stadion": [
+   -865,
+   -685
+  ],
+  "drie-fonteinen": [
+   -1341,
+   -1275
+  ],
+  "drie-fonteinen-zuid": [
+   -934,
+   -1297
+  ],
+  "verbrande-brug": [
+   -1130,
+   2198
+  ],
+  "westoever-zuid": [
+   -1290,
+   700
+  ],
+  "westoever-noord": [
+   -1080,
+   1650
+  ]
+ },
+ "loops": [
+  [
+   "hanssenspark",
+   "Hanssenspark en station",
+   [
+    "markt",
+    "hanssenspark",
+    "station",
+    "markt"
+   ]
+  ],
+  [
+   "drie-fonteinen",
+   "Park Drie Fonteinen",
+   [
+    "markt",
+    "tuchthuisbrug",
+    "europabrug",
+    "stadion",
+    "drie-fonteinen",
+    "drie-fonteinen-zuid",
+    "europabrug",
+    "markt"
+   ]
+  ],
+  [
+   "kanaal",
+   "Langs het kanaal naar Verbrande Brug",
+   [
+    "markt",
+    "europabrug",
+    "westoever-zuid",
+    "westoever-noord",
+    "verbrande-brug",
+    "markt"
+   ]
+  ],
+  [
+   "kanaal-en-park",
+   "Kanaal, Verbrande Brug en Drie Fonteinen",
+   [
+    "markt",
+    "europabrug",
+    "westoever-zuid",
+    "westoever-noord",
+    "verbrande-brug",
+    "tuchthuisbrug",
+    "europabrug",
+    "stadion",
+    "drie-fonteinen",
+    "drie-fonteinen-zuid",
+    "europabrug",
+    "markt"
+   ]
+  ]
+ ]
+}

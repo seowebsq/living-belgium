@@ -1,0 +1,24 @@
+#!/bin/sh
+# Vilvoorde's recipe: the worldwide bake, then the city's own layers. Run through `npm run bake`.
+set -e
+# De Lijn's timetable, so its bus lines are drawn and buses keep to them. It wants a key the worldwide bake cannot send,
+# so it is fetched here to where that bake looks for it. The key (DELIJN_STATIC_KEY, from the environment or .env) is
+# given to curl on its standard input, not on its command line. Remove the file to fetch a newer timetable.
+Z="$G/misc/gtfs_0.zip"; mkdir -p "$G/misc"
+if [ ! -s "$Z" ]; then
+  KEY=${DELIJN_STATIC_KEY:-$(sed -n 's/^DELIJN_STATIC_KEY=//p' "$ROOT/.env" 2>/dev/null | tr -d "\r\"'")}
+  if [ -n "$KEY" ]; then
+    echo "downloading De Lijn's timetable (about 180 MB)"
+    printf 'header = "Ocp-Apim-Subscription-Key: %s"\n' "$KEY" | curl -fSL --retry 3 -K - -o "$Z.part" https://api.delijn.be/gtfs/static/v3/gtfs_transit.zip && mv "$Z.part" "$Z" || { rm -f "$Z.part"; echo "De Lijn's timetable could not be fetched: bus lines will be missing"; }
+  else echo "no DELIJN_STATIC_KEY: bus lines are not drawn"; fi
+fi
+sh tools/bake/world.sh
+# the python the worldwide bake set up: in Scripts on Windows, in bin elsewhere
+PY=$ROOT/.geo/venv-world/bin/python; [ -d "$ROOT/.geo/venv-world/Scripts" ] && PY=$ROOT/.geo/venv-world/Scripts/python
+"$PY" "cities/$CITY/bake/runs.py" "$OUT"
+# the railway as a network, so trains are placed on the rails (adapters/transit/nmbs.ts)
+"$PY" "cities/$CITY/bake/rails.py" "$G" "$OUT"
+# running loops laid over the streets and paths (listed under Plaatsen)
+"$PY" "cities/$CITY/bake/loops.py" "$G" "$OUT"
+# maps and air photographs of earlier years, laid under the city from the time panel
+"$PY" "cities/$CITY/bake/pastmaps.py" "$OUT"

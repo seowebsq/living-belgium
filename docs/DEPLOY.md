@@ -55,6 +55,30 @@ Check it: `curl -sN -H 'accept-encoding: gzip' https://your.domain/api/stream --
 Point an A record at the server, open ports 80 and 443 (`sudo ufw allow 80,443/tcp`), set `SITE=your.domain` and
 `TRUST_PROXY=proxy` in `.env`, and run `deploy/push.sh ubuntu@SERVER_IP caddy`.
 
+### On a server that already runs other sites, without Docker
+
+Where sites run as systemd services behind a Caddy that is already there, `deploy/plain.sh` does the same job without
+Docker. It builds the page on your machine, sends the code, the build and the baked city, installs the packages needed to
+run, and starts a service `living-<city>` on a port only the server itself can reach. The first time it also adds the site
+to `/etc/caddy/Caddyfile`: the old file is kept beside it, the new one is checked, and Caddy is only asked to read it if
+the check passes. Nothing else on the server is changed.
+
+```sh
+CITY=vilvoorde deploy/plain.sh root@SERVER_IP your.domain
+```
+
+It needs Node 22.12 or newer, npm, systemd and Caddy on the server. Point the domain's DNS at the server; Caddy fetches the
+certificate. The keys in your `.env` go along; `PORT`, `HOST`, `PUBLIC_URL` and `TRUST_PROXY` are set for the server. With
+Cloudflare in front of Caddy, run it with `TRUST=cloudflare`. The service is held to 1 GB of memory; a server without swap
+is safer with some (see `deploy/setup.sh` for the three commands).
+
+| | |
+|---|---|
+| Logs | `journalctl -u living-<city> -f` |
+| Update | commit, then run `deploy/plain.sh` again |
+| Stop | `systemctl disable --now living-<city>` |
+| Take the site out of Caddy | put back `/etc/caddy/Caddyfile.before-living-<city>`, or delete its block, then `systemctl reload caddy` |
+
 ## Day to day
 
 | | |

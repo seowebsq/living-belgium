@@ -1,0 +1,7 @@
+{
+  "osm": "https://download.geofabrik.de/europe/belgium-latest.osm.pbf",
+  "gtfs": [
+    "https://api-management-discovery-production.azure-api.net/api/gtfs/feed/stibmivb/static"
+  ],
+  "busVariants": 4
+}
