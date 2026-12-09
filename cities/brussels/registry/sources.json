@@ -385,5 +385,101 @@
   },
   "limitations": "Yellow, orange and red only: green means no warning. One warning per hazard, the newest message of its chain. Area-wide, so it has no position on the map. weerattest.be/api/warnings/active carries the same KMI warnings, but its shape while a warning is in force could not be seen.",
   "adapter": "cities/brussels/adapters/env/kmi.ts"
+ },
+ {
+  "id": "motorway-speeds",
+  "name": "Speeds on the motorways",
+  "provider": "Vlaams Verkeerscentrum (Meten-in-Vlaanderen)",
+  "category": "roads",
+  "docs": "https://www.verkeerscentrum.be/uitwisseling/meten-vlaanderen-miv",
+  "endpoint": "http://miv.opendata.belfla.be/miv/verkeersdata",
+  "dataType": "XML: for each lane of each measuring site in Flanders, the vehicles of the last minute and their speed, by class of vehicle; the sites' places in a second file",
+  "coverage": "the motorways and main roads of Flanders, the Brussels ring among them; cut to the city's bounds",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "none published; renewed each minute; asked for every 2 minutes, 330 kB each time",
+  "updateFrequency": "each minute",
+  "observedLatency": "0.25 s",
+  "license": "Not read for this record: read it before going public",
+  "class": "live",
+  "status": "integrated",
+  "tested": {
+   "at": "2026-12-09",
+   "result": "HTTP 200, 332 kB of readings and 252 kB of sites. 406 lanes of motorway inside the bounds, 131 carriageways with traffic in the minute, speeds from 57 to 126 km/h (median 96, a weekday evening), the readings under two minutes old."
+  },
+  "limitations": "Only the motorways' own carriageways (road codes A…000 and R0…000): no slip roads, no national roads, and nothing inside the city, where there are no such loops. A stretch is drawn as a straight line halfway to the next site on either side, at most 2.5 km, so it cuts a bend short where sites lie far apart. Its colour sets the speed against 100 km/h whatever the limit there. A minute with fewer than five vehicles is shown at full colour: too few to call slow. The flag \"geldig\" of a reading is not used, its meaning not having been found.",
+  "adapter": "cities/brussels/adapters/roads/motorways.ts"
+ },
+ {
+  "id": "sensor-community",
+  "name": "Fine dust on people's houses",
+  "provider": "Sensor.Community",
+  "category": "environment",
+  "docs": "https://github.com/opendata-stuttgart/meta/wiki/EN-APIs",
+  "endpoint": "https://data.sensor.community/airrohr/v1/filter/area=<lat>,<lon>,<km>",
+  "dataType": "JSON: the readings of the last five minutes of every sensor round a point",
+  "coverage": "worldwide; asked for round the city's centre as far as its bounds reach, and cut to them",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "none published; the service asks not to be polled more often than its data changes (some 2.5 minutes); asked for every 5 minutes",
+  "updateFrequency": "some 2.5 minutes for each sensor",
+  "observedLatency": "0.8 s",
+  "license": "Not read for this record (the project states its data are under the Open Database License): read it before going public",
+  "class": "live",
+  "status": "integrated",
+  "tested": {
+   "at": "2026-12-09",
+   "result": "HTTP 200 in 0.8 s; 73 outdoor places with a fine-dust reading inside the bounds, the newest under two minutes old."
+  },
+  "limitations": "Cheap sensors on people's houses: in fog and damp air they read too high, and none is calibrated. They are shown as citizens' measurements, apart from the official stations, and no rule reads them. Every place is rounded to a thousandth of a degree (some 100 m), also where the network gave it exactly; indoor sensors are left out, as are temperature, humidity and noise, and a sensor at its ceiling of 999.9.",
+  "adapter": "cities/brussels/adapters/env/citizen-air.ts"
+ },
+ {
+  "id": "brussels-public-art",
+  "name": "Art and fountains along the Region's roads",
+  "provider": "Brussels Mobility",
+  "category": "culture",
+  "docs": "https://data.mobility.brussels/",
+  "endpoint": "https://data.mobility.brussels/geoserver/ows (WFS, layer bm_public_space:artistic_heritage)",
+  "dataType": "GeoJSON from a WFS: points with the name in French and Dutch, the maker, the year and the street",
+  "coverage": "the roads the Brussels-Capital Region keeps: not the communes' own streets and squares",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "none published; read once a day",
+  "updateFrequency": "a few times a year, by the look of it",
+  "observedLatency": "0.2 s",
+  "license": "Not read for this record: read it before going public",
+  "class": "static",
+  "status": "integrated",
+  "tested": {
+   "at": "2026-12-09",
+   "result": "HTTP 200, 84 kB, 104 works: 83 works of art or monuments and 21 fountains; 83 with a maker, 84 with a year."
+  },
+  "limitations": "Only what stands along regional roads, so the famous works on the communes' squares are not in it. A Dutch name the register made itself (marked with a star there) is shown like any other. Left out: what a work is valued at, who maintains it, the register's notes and its code for the style, whose meanings were not found.",
+  "adapter": "cities/brussels/adapters/culture/art.ts"
+ },
+ {
+  "id": "urbis-3d",
+  "name": "The Region's model of every building (UrbIS 3D)",
+  "provider": "Paradigm (Brussels-Capital Region)",
+  "category": "geodata",
+  "docs": "https://urbisdownload.datastore.brussels/UrbIS/TechSpec/3D_TechSpec_NL20240409.pdf",
+  "endpoint": "https://urbisdownload.datastore.brussels/atomfeed/e9ec2aa4-cffd-11ee-bccc-00090ffe0001-en.xml",
+  "dataType": "GeoPackage, one file for each of the 19 communes: every face of every building as a polygon in space (wall, roof, ground), with the solid it belongs to; Lambert 72, level of detail 2",
+  "coverage": "Brussels-Capital Region",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "none published; fetched once, 470 MB zipped",
+  "updateFrequency": "monthly",
+  "observedLatency": null,
+  "license": "CC0: no conditions for reuse (as its record in the Region's catalogue states)",
+  "class": "static",
+  "status": "baked",
+  "tested": {
+   "at": "2026-12-09",
+   "result": "The files of 5 December 2026: 19 communes, 1.9 GB unpacked, 4.19 million faces. 241,296 buildings built from them; 10,666 left out (no ground face, under 6 m2 or 2 m high, or outside the map) and 18 faces that could not be read."
+  },
+  "limitations": "A building stands on this bake's own terrain, which is another survey than UrbIS's, so its height above the ground is UrbIS's and its level is not. The map's building on the same ground is left out where they overlap by four tenths; where the two drawings differ more, both can stand. Names and kinds come from the map's building underneath. Outside the Region there is no model and the map's boxes stay. The tiles of the buildings near the eye grow from 19 to 55 MB.",
+  "adapter": "cities/brussels/bake/urbis3d.py"
  }
 ]

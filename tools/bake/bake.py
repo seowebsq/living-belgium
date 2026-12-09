@@ -426,6 +426,17 @@ def landmark(nm):
     return None
 
 def rnd01(x, n): return (math.sin(x * 12.9898 + n * 78.233) * 43758.5453) % 1.0
+# A measured model of the buildings, where the city has one: <GEO>/model/<tx>_<ty>.pkl, made by the city's own recipe
+# (Brussels: cities/brussels/bake/urbis3d.py). Each file lists the buildings whose middle lies in that square kilometre as
+# (footprint, vertices [x east, n north, metres above its ground], triangles). They are built as they are, standing on this
+# bake's terrain, and the map's building on the same ground is left out. Where there is no file, nothing changes.
+MODEL = GEO + '/model' if os.path.isdir(GEO + '/model') else None
+_model = {}
+def model_tile(tx, ty):
+    if (tx, ty) not in _model:
+        f = f'{MODEL}/{tx}_{ty}.pkl'; _model[(tx, ty)] = pickle.load(open(f, 'rb')) if os.path.exists(f) else []
+        if len(_model) > 40: _model.pop(next(iter(_model)))
+    return _model[(tx, ty)]
 class BMesh:
     def __init__(s): s.p = []; s.a = []; s.i = []; s.n = 0
     def add(s, v, base, sty, rnd, idx, top, ox, on, tint=0):
@@ -509,6 +520,10 @@ def building_tile(tx, ty):
         info.append([round((x_0 - ox) * 4), round((n_0 - on) * 4), round((x_1 - ox) * 4), round((n_1 - on) * 4), round(z0 * 4), round(top * 4), k])
 
     ks = BYT.get((tx, ty), [])
+    # the modelled buildings of this square and of those round it (a building on the edge is filed by its middle)
+    own = model_tile(tx, ty) if MODEL else []
+    near = own + [m for dx in (-1, 0, 1) for dy in (-1, 0, 1) if dx or dy for m in model_tile(tx + dx, ty + dy)] if MODEL else []
+    mtree = STRtree([m[0] for m in near]) if near else None; carry = {}
     for k in ks:
         hgt, fl, minh, rs, sub, cls, parts, name, _ = rows[k]; g = bg[k]; x, n = cent[k]
         if BAREA[k] < 12: continue
@@ -527,6 +542,12 @@ def building_tile(tx, ty):
         h = float(hgt) if (hgt and hgt > 2) else osm_h
         floors = fl or osm_fl
         if h is None and floors: h = float(floors) * 3.2 + 1.2
+        if mtree is not None:
+            hit = [j for j in mtree.query(g, predicate='intersects') if shapely.intersection(g, near[j][0]).area > 0.4 * min(BAREA[k], near[j][0].area)]
+            if hit:
+                for j in hit:
+                    if j < len(own) and (nm or bcls) and j not in carry: carry[j] = (nm, bcls, sub or '')
+                continue
         hood = hood_at(x, n)
         if h is None:
             if re.search(r'windmill|lighthouse', nm, re.I): h = 21.0
@@ -559,6 +580,17 @@ def building_tile(tx, ty):
                 if ps.geom_type != 'Polygon' or not ps.is_valid: ps = p
                 v, t = extrude(ps, z0, z0 + h); B.add(v, z0, sty, r, t, z0 + h, ox, on, tint)
             emit_mid(p, z0, z0 + (h if sty else h * .9), sty, r, tint)
+
+    for j, (foot, mv, mt) in enumerate(own):
+        c = shapely.get_coordinates(foot); z0 = float(height(c[:, 0], c[:, 1]).min()); h = float(min(mv[:, 2].max(), 250)); x, n = foot.centroid.x, foot.centroid.y
+        if h < 2 or foot.area < 12: continue
+        nm, bcls, sub = carry.get(j, ('', '', '')); r = rnd01(x, n); lm = landmark(nm)
+        sty_name, tint = lm if lm else (style(hood_at(x, n), h, foot.area, bcls, sub, r), 0); sty = STY[sty_name]
+        # what stands on the ground reaches a little under it, as a raised box does, so a slope leaves no gap
+        v = np.column_stack([mv[:, 0], mv[:, 1], z0 + np.where(mv[:, 2] < 0.3, mv[:, 2] - 4.0, mv[:, 2])]).astype('f8')
+        bld_geoms.append(foot); rec(*foot.bounds, z0, z0 + h, nm)
+        B.add(v, z0, sty, r, mt, z0 + h, ox, on, tint)
+        for p in polys(foot): emit_mid(p, z0, z0 + (h if sty else h * .9), sty, r, tint)
 
     out = None
     if B.n:

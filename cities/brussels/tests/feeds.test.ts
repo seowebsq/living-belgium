@@ -136,3 +136,31 @@ it("shows an event under its name in the visitor's language, where the feed gave
   expect(titled({ ...e }, 'fr').title).toBe("Changer l'eau des fleurs"); expect(titled({ ...e }, 'en').title).toBe('Violette'); expect(titled({ ...e }, '').title).toBe('Violette');
   expect(titled({ title: 'A', props: {} } as any, 'fr').title).toBe('A'); expect(titled({ title: 'A', props: { titles: { fr: 7 } } } as any, 'fr').title).toBe('A');
 });
+
+it("keeps a citizen's newest fine-dust reading, and rounds where the house stands", async () => {
+  const { citizenSensors } = await import('../../vilvoorde/adapters/env/citizen-air.ts');
+  const now = Date.parse('2026-12-09T19:45:00Z');
+  const r = (loc: number, at: string, values: Record<string, string>, o: { lat?: string; lon?: string; indoor?: number } = {}) => ({ sensor: { id: 20122, pin: '1', sensor_type: { name: 'SDS011' } }, timestamp: at, location: { id: loc, latitude: o.lat ?? '50.84812345678', longitude: o.lon ?? '4.33654321098', exact_location: 1, indoor: o.indoor ?? 0, country: 'BE' }, sensordatavalues: Object.entries(values).map(([value_type, value]) => ({ value_type, value })) });
+  const out = citizenSensors([
+    r(1, '2026-12-09 19:41:59', { P1: '21.77', P2: '9.27' }), r(1, '2026-12-09 19:39:20', { P1: '40.00', P2: '30.00' }),        // the newer of two
+    r(1, '2026-12-09 19:42:10', { temperature: '11.40', humidity: '99.90' }),                                                   // its other sensor: not fine dust
+    r(2, '2026-12-09 19:40:00', { P1: '999.90', P2: '999.90' }), r(3, '2026-12-09 19:40:00', { P2: '8' }, { indoor: 1 }),        // broken; indoors
+    r(4, '2026-12-09 18:00:00', { P2: '8' }), r(5, '2026-12-09 19:40:00', { P2: '8' }, { lat: '48.85', lon: '2.35' }),           // old; far away
+    r(6, '2026-12-09 19:40:00', { P2: '12.5' }, { lat: '50.851', lon: '4.36' }),
+  ], now);
+  expect(out.map((e) => e.id)).toEqual(['sensor-community:1', 'sensor-community:6']);
+  expect(out[0]).toMatchObject({ kind: 'sensor', label: 'Fijnstofmeter van een burger', lat: 50.848, lon: 4.337, t: Date.parse('2026-12-09T19:41:59Z'), basis: 'observed' });
+  expect(out[0].props.readings).toEqual([{ name: 'Fijnstof PM10', value: 21.8, unit: 'µg/m³' }, { name: 'Fijnstof PM2.5', value: 9.27, unit: 'µg/m³' }]);
+  expect(out[1].props.readings).toEqual([{ name: 'Fijnstof PM2.5', value: 12.5, unit: 'µg/m³' }]);
+  expect(JSON.stringify(out)).not.toMatch(/20122|12345678|SDS011/);          // nothing of the device, and no exact place
+});
+
+it('names a work of art in both languages, with its maker and year, and nothing of its keeper', async () => {
+  const { works } = await import('../adapters/culture/art.ts');
+  const f = (gid: number, p: object, at = [4.3587, 50.8629]) => ({ geometry: { type: 'Point', coordinates: at }, properties: { gid, type: 'MON', style: 'CTP', fr_name: 'La Couleur au Nord', du_name: '*De Kleur aan het Noorden', fr_ad_1: 'Boulevard du Roi Albert II', du_ad_1: 'Koning Albert II laan', artist: 'Pal Horvath', build_year: '1997', maint_1: 'Firma X', note: 'te herstellen', ori_val: '12.000,00 ?', cur_val: '15.000,00 ?', ...p } });
+  const out = works([f(1, {}), f(2, { type: 'FON', fr_name: 'Fontaine Anspach', du_name: 'Fontaine Anspach', artist: null, build_year: null }), f(3, { fr_name: ' ', du_name: null }), f(4, {}, [2.35, 48.85])], 1796845000000);
+  expect(out.map((e) => e.id)).toEqual(['brussels-public-art:1', 'brussels-public-art:2']);          // one without a name and one far away are left out
+  expect(out[0]).toMatchObject({ kind: 'art', label: 'La Couleur au Nord - De Kleur aan het Noorden', lat: 50.8629, lon: 4.3587, props: { artist: 'Pal Horvath', year: 1997, type: 'Kunstwerk of monument', place: 'Boulevard du Roi Albert II - Koning Albert II laan' } });
+  expect(out[1]).toMatchObject({ label: 'Fontaine Anspach', props: { type: 'Fontein' } }); expect(out[1].props.artist).toBeUndefined(); expect(out[1].props.year).toBeUndefined();
+  expect(JSON.stringify(out)).not.toMatch(/Firma|herstellen|12\.000|15\.000/);
+});

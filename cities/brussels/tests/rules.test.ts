@@ -105,3 +105,11 @@ it('passes on a warning of the KMI while it holds, and not one that is over or y
   const o = run((s) => { s.putEvent(w('kmi-warnings:BE004:wind', {})); s.putEvent(w('kmi-warnings:BE004:rain', { title: 'Gele waarschuwing voor regen', start: now - 9 * 3600e3, end: now - 3600e3 })); s.putEvent(w('kmi-warnings:BE004:snow', { title: 'Oranje waarschuwing voor sneeuw ijzel', start: now + 5 * 3600e3, end: now + 9 * 3600e3 })); });
   expect(o.map((x) => `${x.certainty}: ${x.text}`)).toEqual(['observed: KMI: Gele waarschuwing voor wind, tot 09:30.']);
 });
+
+it('says when the motorways run slow, and names the slowest', () => {
+  const m = (value: object) => (s: Store) => s.setEnv({ key: 'motorways', value, t: now, source: 'motorway-speeds', basis: 'observed' });
+  const texts = (value: object) => run(m(value)).map((x: any) => (typeof x === 'string' ? x : `${x.certainty}: ${x.text}`));
+  expect(texts({ sites: 80, slow: 12, jammed: 4, worst: { label: 'R0 kmpt 23,7', kmh: 9 } })).toEqual(['observed: Op 12 van de 80 meetpunten op de snelwegen rijdt het verkeer trager dan 50 km/u, op 4 trager dan 25.', 'observed: Traagst op de snelwegen: R0 kmpt 23,7, 9 km/u.']);
+  expect(texts({ sites: 80, slow: 3, jammed: 0, worst: { label: 'E19 kmpt 8,1', kmh: 41 } })[0]).toBe('observed: Op 3 van de 80 meetpunten op de snelwegen rijdt het verkeer trager dan 50 km/u.');
+  expect(texts({ sites: 80, slow: 2, jammed: 1, worst: { label: 'E19 kmpt 8,1', kmh: 12 } })).toEqual([]);     // two slow carriageways are an ordinary hour
+});

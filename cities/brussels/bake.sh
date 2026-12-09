@@ -13,7 +13,9 @@ if [ ! -s "$Z" ]; then
     printf 'header = "Ocp-Apim-Subscription-Key: %s"\n' "$KEY" | curl -fSL --retry 3 -K - -o "$Z.part" https://api.delijn.be/gtfs/static/v3/gtfs_transit.zip && mv "$Z.part" "$Z" || { rm -f "$Z.part"; echo "De Lijn's timetable could not be fetched: its bus lines will be missing"; }
   else echo "no DELIJN_STATIC_KEY: De Lijn's bus lines are not drawn"; fi
 fi
-sh tools/bake/world.sh
+# the Region's own model of every building, walls and roofs (UrbIS 3D, CC0), fetched and made ready just before the
+# tiles are built: 470 MB the first time, kept in $G/urbis. Outside the Region the map's buildings stay.
+PREBAKE=cities/brussels/bake/urbis3d.py sh tools/bake/world.sh
 # the python the worldwide bake set up: in Scripts on Windows, in bin elsewhere
 PY=$ROOT/.geo/venv-world/bin/python; [ -d "$ROOT/.geo/venv-world/Scripts" ] && PY=$ROOT/.geo/venv-world/Scripts/python
 # the railway as a network, so trains are placed on the rails: the same step Vilvoorde uses, round this city's centre

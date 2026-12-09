@@ -215,5 +215,53 @@
   },
   "limitations": "Of the whole country, not cut to Brussels, and without a place on the map. Planned works are left out, and disturbances older than a day. iRail numbers the messages by their place in its list, so a message is known here by the time it was issued. iRail is run by volunteers.",
   "adapter": "cities/vilvoorde/adapters/transit/nmbs-alerts.ts"
+ },
+ {
+  "id": "motorway-speeds",
+  "name": "Speeds on the motorways",
+  "provider": "Vlaams Verkeerscentrum (Meten-in-Vlaanderen)",
+  "category": "roads",
+  "docs": "https://www.verkeerscentrum.be/uitwisseling/meten-vlaanderen-miv",
+  "endpoint": "http://miv.opendata.belfla.be/miv/verkeersdata",
+  "dataType": "XML: for each lane of each measuring site in Flanders, the vehicles of the last minute and their speed, by class of vehicle; the sites' places in a second file",
+  "coverage": "the motorways and main roads of Flanders, the Brussels ring among them; cut to the city's bounds",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "none published; renewed each minute; asked for every 2 minutes, 330 kB each time",
+  "updateFrequency": "each minute",
+  "observedLatency": "0.25 s",
+  "license": "Not read for this record: read it before going public",
+  "class": "live",
+  "status": "integrated",
+  "tested": {
+   "at": "2026-12-09",
+   "result": "HTTP 200, 332 kB of readings and 252 kB of sites. 123 lanes of motorway inside the bounds, 38 carriageways with traffic in the minute, speeds from 57 to 126 km/h (median 96, a weekday evening), the readings under two minutes old."
+  },
+  "limitations": "Only the motorways' own carriageways (road codes A…000 and R0…000): no slip roads, no national roads, and nothing inside the city, where there are no such loops. A stretch is drawn as a straight line halfway to the next site on either side, at most 2.5 km, so it cuts a bend short where sites lie far apart. Its colour sets the speed against 100 km/h whatever the limit there. A minute with fewer than five vehicles is shown at full colour: too few to call slow. The flag \"geldig\" of a reading is not used, its meaning not having been found.",
+  "adapter": "cities/vilvoorde/adapters/roads/motorways.ts"
+ },
+ {
+  "id": "sensor-community",
+  "name": "Fine dust on people's houses",
+  "provider": "Sensor.Community",
+  "category": "environment",
+  "docs": "https://github.com/opendata-stuttgart/meta/wiki/EN-APIs",
+  "endpoint": "https://data.sensor.community/airrohr/v1/filter/area=<lat>,<lon>,<km>",
+  "dataType": "JSON: the readings of the last five minutes of every sensor round a point",
+  "coverage": "worldwide; asked for round the city's centre as far as its bounds reach, and cut to them",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "none published; the service asks not to be polled more often than its data changes (some 2.5 minutes); asked for every 5 minutes",
+  "updateFrequency": "some 2.5 minutes for each sensor",
+  "observedLatency": "2.4 s",
+  "license": "Not read for this record (the project states its data are under the Open Database License): read it before going public",
+  "class": "live",
+  "status": "integrated",
+  "tested": {
+   "at": "2026-12-09",
+   "result": "HTTP 200 in 2.4 s; 9 outdoor places with a fine-dust reading inside the bounds, the newest under two minutes old."
+  },
+  "limitations": "Cheap sensors on people's houses: in fog and damp air they read too high, and none is calibrated. They are shown as citizens' measurements, apart from the official stations, and no rule reads them. Every place is rounded to a thousandth of a degree (some 100 m), also where the network gave it exactly; indoor sensors are left out, as are temperature, humidity and noise, and a sensor at its ceiling of 999.9.",
+  "adapter": "cities/vilvoorde/adapters/env/citizen-air.ts"
  }
 ]

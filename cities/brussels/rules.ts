@@ -86,4 +86,10 @@ export const RULES: Rule[] = [
     for (const e of c.events('weather-alert').filter((e) => e.source === 'kmi-warnings' && on(e, c.now)).slice(0, 3))
       c.emit({ id: `warning:${e.id}`, kind: 'weather', text: `KMI: ${e.title.replace(/\.$/, '')}${e.end ? `, tot ${T(e.end)}` : ''}.`, certainty: 'observed', weight: 0.6 + 0.1 * e.severity, evidence: [e] });
   } },
+  { id: 'motorways', run(c) {
+    // the loops in the ring and the motorways, as the feed last summed them: said only when three carriageways or more are slow
+    const m = c.env('motorways'); if (!m || m.slow < 3) return;
+    c.emit({ id: 'motorways-slow', kind: 'traffic', text: `Op ${m.slow} van de ${m.sites} meetpunten op de snelwegen rijdt het verkeer trager dan 50 km/u${m.jammed ? `, op ${m.jammed} trager dan 25` : ''}.`, certainty: 'observed', weight: 0.8, sources: ['motorway-speeds'] });
+    if (m.worst) c.emit({ id: 'motorways-worst', kind: 'traffic', text: `Traagst op de snelwegen: ${m.worst.label}, ${m.worst.kmh} km/u.`, certainty: 'observed', weight: 0.55, sources: ['motorway-speeds'] });
+  } },
 ];
