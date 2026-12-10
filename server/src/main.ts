@@ -103,7 +103,9 @@ function file(req: IncomingMessage, res: ServerResponse, u: URL) {
   for (const root of city ? [PUB] : [DIST]) for (const enc of ['gzip', ''] as const) {
     const f = join(root, rel), p = enc ? f + '.gz' : f; if (!p.startsWith(root)) continue; const st = stat(p); if (!st) continue;
     const tag = `"${st.size.toString(36)}-${Math.round(st.mtimeMs).toString(36)}"`, versioned = rel.startsWith('assets/') || (city && u.searchParams.has('v'));
-    const head: Record<string, string> = { ...SECURITY, 'content-type': MIME[extname(f)] ?? 'application/octet-stream', etag: tag, 'accept-ranges': 'none', 'cache-control': versioned ? 'public, max-age=31536000, immutable' : rel === 'city/meta.json' || rel === 'city/r/meta.json' || rel === 'city/o/meta.json' || rel === 'city/past/maps.json' || rel === 'city/future/meta.json' || rel === 'city/years/meta.json' || rel === 'city/tours/tours.json' ? 'public, max-age=60, must-revalidate' : 'public, max-age=3600' };
+    // a page other than the city's front one (nearby.html, the list without the map) gets the same policy, and may ask where the visitor is when they press its button
+    const page: Record<string, string> = extname(f) === '.html' ? { 'content-security-policy': CSP, 'permissions-policy': 'camera=(), microphone=(), geolocation=(self)', 'cache-control': 'no-cache' } : {};
+    const head: Record<string, string> = { ...SECURITY, 'content-type': MIME[extname(f)] ?? 'application/octet-stream', etag: tag, 'accept-ranges': 'none', 'cache-control': versioned ? 'public, max-age=31536000, immutable' : rel === 'city/meta.json' || rel === 'city/r/meta.json' || rel === 'city/o/meta.json' || rel === 'city/past/maps.json' || rel === 'city/future/meta.json' || rel === 'city/years/meta.json' || rel === 'city/tours/tours.json' ? 'public, max-age=60, must-revalidate' : 'public, max-age=3600', ...page };
     if (req.headers['if-none-match'] === tag) { res.writeHead(304, head).end(); return; }
     if (!enc && /\.(js|css|svg|json|webmanifest)$/.test(f) && st.size < 3e6 && /\bbr\b/.test(String(req.headers['accept-encoding'] ?? ''))) { let b = brs.get(p); if (!b) brs.set(p, (b = brotliCompressSync(readFileSync(p), { params: { [constants.BROTLI_PARAM_QUALITY]: 9 } }))); res.writeHead(200, { ...head, 'content-encoding': 'br', vary: 'accept-encoding', 'content-length': String(b.length) }); res.end(req.method === 'HEAD' ? undefined : b); return; }
     // video needs ranges for Safari
@@ -150,7 +152,7 @@ async function api(req: IncomingMessage, res: ServerResponse, u: URL) {
     case '/api/near': {
       const lat = num(q.get('lat'), NaN), lon = num(q.get('lon'), NaN), r = Math.min(num(q.get('r'), 800), 5000);
       if (!Number.isFinite(lat) || !Number.isFinite(lon)) return send(req, res, { error: 'lat, lon required' }, 400);
-      return send(req, res, { entities: store.entityIndex.near(lat, lon, r).slice(0, 60).map((x) => ({ ...x.v, d: Math.round(x.d) })), events: store.eventIndex.near(lat, lon, r).slice(0, 60).map((x) => ({ ...x.v, d: Math.round(x.d) })) });
+      return send(req, res, store.near(lat, lon, r));
     }
     case '/api/history/range': return send(req, res, db ? { ...db.range(), density: await cached('density', 60000, async () => db!.density()) } : { from: 0, to: 0, frames: 0, density: [] });
     case '/api/history/block': {

@@ -51,7 +51,8 @@ const city: Plugin = {
 export default defineConfig({
   root,
   publicDir: join(root, 'static'),
-  build: { outDir: out, emptyOutDir: true, target: 'es2022', chunkSizeWarningLimit: 1200 },
+  // the live city, and the same city as a plain list (nearby.html) for devices and readers the 3D scene does not suit
+  build: { outDir: out, emptyOutDir: true, target: 'es2022', chunkSizeWarningLimit: 1200, rolldownOptions: { input: { index: join(root, 'index.html'), nearby: join(root, 'nearby.html') } } },
   server: { port: 5173, host: true, proxy: { '/api': 'http://localhost:8787', '^/city/(past/[^/]+/|tours/(audio|img)/|wiki/)': 'http://localhost:8787' } },
   plugins: [city],
 });

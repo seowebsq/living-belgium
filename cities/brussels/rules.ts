@@ -18,6 +18,14 @@ function knot(list: CityEvent[], r = 600) { let best: CityEvent[] = []; for (con
 /** The hour and minute of the city's own clock. */
 const clock = (t: number) => { const [h, m] = new Date(t).toLocaleTimeString('en-GB', { timeZone: CITY.tz, hour: '2-digit', minute: '2-digit', hour12: false }).split(':').map(Number); return { h, m }; };
 /** A reading of the air worth a sentence. ponytail: the EU's limit and threshold values, set against one hour's reading though PM limits are for a day's mean; the sentence only states the reading. */
+/**
+ * A number set against its own recent past: the engine's baseline, a running mean that forgets over an hour or two, so
+ * "than the past hours" and never "than usual for a Wednesday". Nothing is said before 120 samples (the baseline takes one
+ * a minute at most, so about two hours), and only past `k` deviations and `min` in the number's own unit. The baseline is
+ * fed whenever there is a number to give it, whether or not anything is said.
+ */
+const SAMPLES = 120;
+const past = (c: Ctx, key: string, v: number, k: number, min: number) => { const b = c.baseline(key, v), d = v - b.mean; return b.n >= SAMPLES && Math.abs(d) > k * b.sd && Math.abs(d) >= min ? { d, mean: b.mean } : null; };
 const AIR: [name: string, from: number, as: string][] = [['Stikstofdioxide', 200, 'stikstofdioxide'], ['Ozon', 180, 'ozon'], ['Fijnstof PM10', 50, 'fijnstof PM10'], ['Fijnstof PM2.5', 25, 'fijnstof PM2.5']];
 
 /**
@@ -29,6 +37,9 @@ export const transit = (stations: string, near?: RegExp): Rule => ({ id: 'transi
   // the boards of the city's stations, as the train feed last read them
   const tr = c.env('trains');
   if (tr && tr.late >= 5 && tr.late >= tr.departures / 5) c.emit({ id: 'trains-late', kind: 'transit', text: `${tr.late} van de ${tr.departures} treinen uit ${stations} vertrekken het komende uur met minstens 5 minuten vertraging${tr.cancelled ? `, en ${tr.cancelled} ${tr.cancelled === 1 ? 'is' : 'zijn'} afgeschaft` : ''}.`, certainty: 'observed', weight: 0.85, sources: ['nmbs-trains'] });
+  // the share of late trains against the past hours: only heavier, and only over a board of ten departures or more
+  const late = tr && tr.departures >= 10 ? past(c, 'trains-late-share', tr.late / tr.departures, 2, 0.1) : null;
+  if (late && late.d > 0) c.emit({ id: 'trains-late-usual', kind: 'transit', text: `Meer vertraging dan de voorbije uren: ${Math.round((tr.late / tr.departures) * 100)}% van de treinen uit ${stations} vertrekt te laat, tegen gemiddeld ${Math.round(late.mean * 100)}%.`, certainty: 'observed', weight: 0.7, sources: ['nmbs-trains'] });
   // what the operators themselves say: theirs to word, ours only to pass on
   const said = (e: CityEvent, who: string) => c.emit({ id: `said:${e.id}`, kind: 'transit', text: `${who}: ${e.title.replace(/\.$/, '')}.`, certainty: 'observed', weight: 0.8, evidence: [e] });
   const alerts = c.events('transit-alert');
@@ -40,12 +51,20 @@ export const RULES: Rule[] = [
   { id: 'water', run(c) {
     const g = from(c, 'gauge', 'waterinfo-levels'), up = g.filter((e) => e.props.status === 'stijgend'), w = c.env('weather');
     if (up.length >= 3 && (w?.precipMmH ?? 0) >= 0.5) c.emit({ id: 'water-rain', kind: 'weather', text: `Het regent en het water stijgt op ${up.length} van de ${g.length} meetpunten.`, certainty: 'correlation', weight: 0.8, evidence: up, sources: ['weather-now'] });
+    // a gauge rising faster than in the past hours, under the 10 cm the next line names anyway
+    for (const e of g) { const cm = reading(e, 'Laatste uur'), f = cm == null ? null : past(c, 'water-rise:' + e.id, cm, 3, 3); if (cm != null && f && f.d > 0 && cm < 10) c.emit({ id: `water-usual:${e.id}`, kind: 'harbor', text: `${e.label}: het water stijgt sneller dan de voorbije uren, ${cm} cm in het laatste uur tegen gemiddeld ${Math.round(f.mean)} cm.`, certainty: 'observed', lat: e.lat, lon: e.lon, weight: 0.7, evidence: [e] }); }
     for (const e of g) { const cm = reading(e, 'Laatste uur'); if (cm != null && cm >= 10) c.emit({ id: `water-fast:${e.id}`, kind: 'harbor', text: `${e.label}: het water steeg ${cm} cm in het laatste uur.`, certainty: 'observed', lat: e.lat, lon: e.lon, weight: 0.85, evidence: [e] }); }
   } },
   { id: 'air', run(c) {
     const still = (c.env('weather')?.windMps ?? 9) < 2;
     for (const e of from(c, 'sensor', 'irceline')) for (const [name, limit, as] of AIR) { const v = reading(e, name); if (v == null || v < limit) continue;
       c.emit({ id: `air:${e.id}`, kind: 'weather', text: `${e.label} meet ${v} µg/m³ ${as}${still ? ', bij weinig wind' : ''}.`, certainty: still ? 'correlation' : 'observed', lat: e.lat, lon: e.lon, weight: 0.8, evidence: [e], sources: still ? ['weather-now'] : [] }); break; }
+  } },
+  { id: 'air-usual', run(c) {
+    // each substance's mean over the stations that measure it, against the past hours: cleaner or dirtier, a quarter apart at least
+    const st = from(c, 'sensor', 'irceline');
+    for (const [name, , as] of AIR) { const l = st.map((e) => reading(e, name)).filter((v): v is number => v != null); if (l.length < 2) continue; const v = l.reduce((s, x) => s + x, 0) / l.length, f = past(c, 'air:' + name, v, 2, 0);
+      if (f && Math.abs(f.d) >= f.mean / 4) c.emit({ id: `air-usual:${name}`, kind: 'weather', text: `${f.d > 0 ? 'Meer' : 'Minder'} ${as} in de lucht dan de voorbije uren: gemiddeld ${Math.round(v)} µg/m³ op ${l.length} meetpunten, tegen ${Math.round(f.mean)}.`, certainty: 'observed', weight: 0.55, sources: ['irceline'] }); }
   } },
   { id: 'villo', run(c) {
     const st = from(c, 'bikeshare', 'villo').filter((e) => !e.props.status), empty = st.filter((e) => e.props.bikes === 0), full = st.filter((e) => e.props.docks === 0);
@@ -68,6 +87,11 @@ export const RULES: Rule[] = [
     const { h, m } = clock(c.now); if (h < 7 || h >= 20 || m < 15) return;
     const top = from(c, 'sensor', 'bike-counters').map((e) => ({ e, n: reading(e, 'Fietsers dit uur') ?? 0 })).sort((a, b) => b.n - a.n)[0];
     if (top && top.n >= 50) c.emit({ id: 'cyclists-top', kind: 'transit', text: `Drukste fietsteller dit uur: ${top.e.label.replace(/^Fietsteller /, '')}, ${top.n} fietsers.`, certainty: 'observed', lat: top.e.lat, lon: top.e.lon, weight: 0.45, evidence: [top.e] });
+  } },
+  { id: 'busy-area', run(c) {
+    // the densest knot of what the agenda has going on now, against the past hours: more at once, five at least
+    const k = knot([...c.store.events.values()].filter((e) => e.source === 'agenda-brussels' && e.start && on(e, c.now))), f = past(c, 'events-knot', k.length, 2, 2);
+    if (f && f.d > 0 && k.length >= 5 && k[0].place) c.emit({ id: 'busy-area', kind: 'community', text: `${k.length} evenementen tegelijk binnen 600 m rond ${k[0].place}, meer dan de voorbije uren (gemiddeld ${Math.round(f.mean)}).`, certainty: 'observed', lat: k[0].lat, lon: k[0].lon, weight: 0.6, evidence: k });
   } },
   { id: 'big-event', run(c) {
     // what the agenda itself marks as drawing a large crowd: its hours are the agenda's word, and the transit around it is a second fact beside it, never a cause

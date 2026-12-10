@@ -54,7 +54,8 @@ export function waits(rows: any[], lineOf: (short: string) => Line, now: number,
 export async function mivbDepartures(ctx: Pick<AdapterContext, 'json' | 'secret'>, stop: string) {
   const ids = stop.split('.').slice(1); if (!/^MIVB(\.\d{1,6}){1,6}$/.test(stop)) throw new Error('not a stop of the MIVB');
   const key = ctx.secret('BMC_KEY'); if (!key || key === 'anonymous') return [];
-  const j = await ctx.json<any>(`${KEYED}/datasets/stibmivb/rt/WaitingTimes?limit=100&where=${encodeURIComponent(`pointid in (${ids.map((i) => `"${i}"`).join(',')})`)}`, { headers: { 'bmc-partner-key': key }, timeoutMs: 15e3 });
+  // the waiting times write a platform with four digits ("0706"), where a station's platforms are kept without the zeros (_mivb.ts norm): both are asked for
+  const j = await ctx.json<any>(`${KEYED}/datasets/stibmivb/rt/WaitingTimes?limit=100&where=${encodeURIComponent(`pointid in (${[...new Set(ids.flatMap((i) => [i, i.padStart(4, '0')]))].map((i) => `"${i}"`).join(',')})`)}`, { headers: { 'bmc-partner-key': key }, timeoutMs: 15e3 });
   return waits(j?.results ?? [], mivbLine, Date.now());
 }
 

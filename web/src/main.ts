@@ -22,6 +22,7 @@ import { LANG, h, hourIn, tr } from './ui/dom.ts';
 if (LANG) document.documentElement.lang = LANG;
 import { forgetKeeper, keeperToken, nearestRun, removeAny } from './live/runs.ts';
 import { Replay } from './live/replay.ts';
+import { shown } from './live/lines.ts';
 import { CITY } from '../../shared/city.ts';
 const SQUARES = CITY.labels?.squares ? new RegExp(CITY.labels.squares) : null;
 
@@ -30,7 +31,7 @@ const prog = (s: string, k: number) => { boot.querySelector('p')!.textContent = 
 prog('Laying out the streets', 0.06);
 /** Shown when the city cannot run here: the film, and a way to try anyway. */
 function fallback(why: string, retry: boolean): never {
-  const f = h('div', { class: 'fall' }, h('video', { src: '/media/preview.mp4', poster: '/media/poster.jpg', autoplay: true, muted: true, loop: true, playsInline: true }), h('div', {}, h('h1', {}, CITY.title), h('p', {}, why), retry ? h('button', { onclick: () => { try { sessionStorage.setItem('lb.force', '1'); sessionStorage.removeItem('lb.lost'); } catch { /* ignore */ } location.reload(); } }, 'Try it anyway') : null));
+  const f = h('div', { class: 'fall' }, h('video', { src: '/media/preview.mp4', poster: '/media/poster.jpg', autoplay: true, muted: true, loop: true, playsInline: true }), h('div', {}, h('h1', {}, CITY.title), h('p', {}, why), retry ? h('button', { onclick: () => { try { sessionStorage.setItem('lb.force', '1'); sessionStorage.removeItem('lb.lost'); } catch { /* ignore */ } location.reload(); } }, 'Try it anyway') : null, ' ', h('a', { class: 'go', href: '/nearby.html' }, 'The city as a list, without the map')));
   f.querySelector('video')!.muted = true; document.body.append(f); boot.remove(); (window as any).lb = { fallback: why }; throw new Error(why);
 }
 const sess = (k: string) => { try { return sessionStorage.getItem('lb.' + k); } catch { return null; } };
@@ -74,7 +75,7 @@ fetch('/city/places.json?v=' + en.city.version, { priority: 'low' }).then((r) =>
   for (const s of d.streets) if (s[0].length < 26) L.push({ n: s[0], x: s[1], z: -s[2], rank: 70, cls: 'st', lo: 0, hi: 0.75 }); labels.set(L);
 }).catch(() => {});
 live.onEntity.push((e) => { if (clock.isLive) fleet.set(e); }); live.onDrop.push((id) => { if (clock.isLive) fleet.drop(id); }); live.onEnv.push((k) => { if (k === 'radar') radar(); });
-fleet.show = (t) => { const l = layerOfEntity(t.e); return !l || l.on || t.e.id === fleet.selected; };
+fleet.show = (t) => { const l = layerOfEntity(t.e); return t.e.id === fleet.selected || ((!l || l.on) && shown(t.e)); };
 live.start(); void fleet.load().catch(() => {});
 
 // -------------------------------------------------------------- the world follows the data

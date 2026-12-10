@@ -184,6 +184,10 @@ it('makes one station of the platforms of a name, and lists its next departures 
   const w = waits([row('8012', '5', [['2026-12-09T23:11:10.047+01:00', 'HERRMANN-DEBROUX', 'HERRMANN-DEBROUX'], ['2026-12-09T22:50:00+01:00', 'X', 'X']]), row('6361', '92', [['2026-12-09T23:05:34+01:00', 'SCHAERBEEK G.', 'SCHAARBEEK S.']]), { pointid: '1', lineid: '5', passingtimes: 'not json' }], lineOf, now);
   expect(w.map((x) => `${x.name} ${x.headsign} ${x.minutes}`)).toEqual(['Tram 92 Schaerbeek G. - Schaarbeek S. 6', 'Metro 5 Herrmann-Debroux 11']);           // one that left ten minutes ago is not listed
   expect(w[1]).toMatchObject({ route: '5', color: '#E6B012', basis: 'estimated', t: Date.parse('2026-12-09T23:11:10.047+01:00') });
+  // the waiting times know platform 706 as "0706": a station kept without the zeros must ask for both
+  const { mivbDepartures } = await import('../adapters/transit/mivb-stops.ts'); let asked = '';
+  await mivbDepartures({ secret: () => 'k', json: (async (u: string) => { asked = decodeURIComponent(u); return { results: [] }; }) as any }, 'MIVB.706.6361');
+  expect(asked).toContain('"0706"'); expect(asked).toContain('"6361"');
 });
 
 it('counts shared scooters and bicycles by block, and keeps no vehicle of its own', async () => {

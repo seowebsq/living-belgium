@@ -37,6 +37,11 @@ describe('store', () => {
   it('refuses impossible coordinates', () => { const s = new Store(); s.setEntities('s', '', [ent('a', { lat: NaN }), ent('b', { lon: 999 })]); expect(s.entities.size).toBe(0); s.putEvent(evt('e', { lat: NaN, lon: 1 })); expect(s.events.get('e')!.lat).toBeUndefined(); });
   it('expires', () => { const s = new Store(); s.putEntity(ent('a', { expires: 10 })); s.sweep(11); expect(s.entities.size).toBe(0); expect(s.entityIndex.size).toBe(0); });
   it('never emits an entity created and dropped within one tick', () => { const s = new Store(); s.setEntities('s', '', [ent('a')]); s.setEntities('s', '', []); expect(s.drain()).toBeNull(); });
+  it('answers near with what stays put, the weather and urgent area-wide alerts', () => {
+    const s = new Store(); s.setEntities('s', '', [ent('bus'), ent('st', { kind: 'station', lat: 42.351 }), ent('far', { kind: 'station', lat: 42.4 })]);
+    s.setEvents('s', '', [evt('here', { lat: 42.35, lon: -71.06 }), evt('wide', { severity: 2 }), evt('calm', { severity: 1 }), evt('over', { severity: 3, end: 5 })]); s.setEnv({ key: 'weather', value: { tempC: 4 }, t: 1, source: 'w', basis: 'observed' });
+    const n = s.near(42.35, -71.06, 800, 10); expect(n.entities.map((e) => [e.id, e.d])).toEqual([['st', 111]]); expect(n.events.map((e) => e.id)).toEqual(['here']); expect(n.alerts.map((e) => e.id)).toEqual(['wide']); expect(n.weather?.value).toEqual({ tempC: 4 });
+  });
 });
 
 describe('runtime', () => {

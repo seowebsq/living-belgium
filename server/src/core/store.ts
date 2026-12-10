@@ -119,6 +119,20 @@ export class Store {
     for (const [id, o] of this.observations) if (o.expires && o.expires < now) this.dropObservation(id);
   }
 
+  /**
+   * What is around a point, for a card's "Nearby" and the list page: things that stay put (vehicles are left out, so a busy
+   * street cannot crowd the stops out of the 60), events with a place, the weather, and the urgent area-wide alerts still on.
+   * ponytail: alerts scan every event per call, fine at a few thousand; an index of area-wide events if that grows.
+   */
+  near(lat: number, lon: number, r: number, now = Date.now()) {
+    return {
+      entities: this.entityIndex.near(lat, lon, r).filter((x) => !MOVING.has(x.v.kind)).slice(0, 60).map((x) => ({ ...x.v, d: Math.round(x.d) })),
+      events: this.eventIndex.near(lat, lon, r).slice(0, 60).map((x) => ({ ...x.v, d: Math.round(x.d) })),
+      weather: this.envs.get('weather') ?? null,
+      alerts: [...this.events.values()].filter((e) => e.lat == null && e.severity >= 2 && (!e.end || e.end > now)).slice(0, 10),
+    };
+  }
+
   snapshot(): Delta {
     return {
       now: Date.now(), up: [...this.entities.values()], ev: [...this.events.values()], env: [...this.envs.values()],
