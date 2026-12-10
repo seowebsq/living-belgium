@@ -23,7 +23,10 @@ sys.path.insert(0, __file__.rsplit('/', 1)[0])
 from geo import *
 
 GEO, OUT = sys.argv[1], sys.argv[2]
-# what only someone local knows, all optional: {"fresh": [names of dammed or fresh water], "dense": [area names], "landmarks": [[regex, style, tint]]}
+# what only someone local knows, all optional: {"fresh": [names of dammed or fresh water], "dense": [area names], "landmarks": [[regex, style, tint]],
+#   "tidal": [names of rivers the tide reaches where no sea lies in the bounds: cut out like the sea, so the water there is the
+#   sea plane and rises and falls with the city's tide], "landFloor": metres, no land lower (default 1.15): above the highest
+#   tide, where low ground is kept dry by dikes the map does not have, as the sea plane would otherwise come up through it}
 BAKE = json.load(open(os.path.join(CITY_DIR, 'bake.json'), encoding='utf8')) if os.path.exists(os.path.join(CITY_DIR, 'bake.json')) else {}
 ONLY = sys.argv[3] if len(sys.argv) > 3 else ''
 Q = 16.0
@@ -59,7 +62,7 @@ if wet.any() and (~wet).any():
 else:
     land10 = dtm.copy()
 land10 = ndimage.gaussian_filter(land10, 0.9)
-land10 = np.maximum(land10, 1.15)
+land10 = np.maximum(land10, float(BAKE.get('landFloor', 1.15)))
 gx = GX0 + np.arange(GW) * CELL; gn = GN0 + np.arange(GH) * CELL
 HG = ndimage.map_coordinates(land10, np.meshgrid((N_END - gn) / 10 - .5, (gx - GX0) / 10 - .5, indexing='ij'), order=1, mode='nearest').astype('f4')
 HG = np.round(HG * Q) / Q
@@ -77,12 +80,14 @@ def water_level(g):
     p10, p60 = np.percentile(h, [8, 60]); return float(p10), float(p60)
 FRESH = ('Lake', 'Pond', 'Reservoir', 'Lough', 'Loch', 'Lac ', 'Lago') + tuple(BAKE.get('fresh', []))
 def fresh(n): return any(k in (n or '') for k in FRESH)
+TIDAL = {id(g) for g in tidal_by_name(L, tuple(BAKE.get('tidal', [])))}
 W_ITEMS = []
 for g, n in inland:
     for p in shapely.get_parts(g):
         lo, hi = water_level(p); tidal = False
         if not big_ocean.is_empty and lo < 2.2 and p.area > 3000 and p.distance(big_ocean) < 15:
             tidal = p.buffer(10).intersection(big_ocean).area > 20
+        if id(g) in TIDAL: tidal = True
         lvl = None if (hi - lo > 5 and p.area > 60000) else max(0.6, lo - 0.5)
         W_ITEMS.append((p, lvl, tidal and not fresh(n), n))
 names = [w[3] for w in W_ITEMS if w[2]]; log('tidal inland polys', len(names), [x for x in names if x][:20])

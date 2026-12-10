@@ -57,6 +57,7 @@ Three optional files make the bake better. Add them when you want to, and bake a
 | File | What it adds |
 |---|---|
 | `bake.json` → `"gtfs": [addresses]` | Transit lines drawn on the map, from each agency's static GTFS zip. Vehicles then follow them. |
+| `bake.json` → `"tidal": [names]`, `"landFloor": metres` | A river the tide reaches where no sea lies in the bounds, named by its water area or by the waterway through it: cut out like the sea, so its water rises and falls with the city's `tide` (Bordeaux's Garonne). The tide lifts one plane under the whole map, so `landFloor` keeps all land above the highest tide (default 1.15 m). |
 | `bake.json` → `"landmarks": [[regex, style, tint]]` | Materials for named buildings. Styles: wood, brick, brownstone, stone, concrete, glass, industrial, civic, structure, modern. |
 | `areas.geojson` | Named neighborhoods as polygons with a `name`. They label the map and mark where streets are lit and built up. `bake.json` → `"dense"` can limit that to some of them. Without the file, the 2.5 km about the centre is one area named after the city. |
 
@@ -131,6 +132,11 @@ warning that coincides with fallen-tree reports. A city without the file runs fi
 
 - **`city.json` → `places`, `labels`, `text`**: saved views, names on the water, the search hint, credits, and who runs it.
 - **`boot.svg`**: the skyline drawn on the loading screen. Without it there is a plain horizon.
+- **`theme`** in `city.json`: the look of a site the city belongs to, over the engine's own. Five colours as #rrggbb (`ink` the
+  text, `deep` the dark behind the panels, `acc` links, `fill` and `on` the filled buttons and their text), the typefaces
+  (`serif`, `ui`), a stripe of one to five colours along the top (`rule`, a flag's), and a mark before the title (`mark`, a
+  picture in `static/`, "/mark.svg"). Brussels takes Brussel Vroeger's; Zürich and Bordeaux, in their own repositories, take
+  Alte Helvetia's and La France d'Autrefois'.
 - **`static/media/`**: `poster.jpg`, `social.jpg` (1200×630, the link preview) and `preview.mp4`, shown where the 3D scene cannot run.
   `node tools/dev/social.mjs <still.png>` makes `social.jpg` from a screenshot, with your title and description on it.
 - **Your own words.** `title` and `description` in `city.json` fill the page title, the search and link preview tags and the top of

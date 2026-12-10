@@ -73,6 +73,20 @@ describe('files', () => {
     expect(ok({ theme: { ink: '#fffaf0', deep: '#092e48', acc: '#ffd128', on: '#092e48' } })).toBe(true);
     expect(ok({ theme: { ink: '#fff;}body{color:red' } })).toBe(false);
     expect(ok({ theme: { glow: '#ffffff' } })).toBe(false);
+    expect(ok({ theme: { ink: '#eceae5', fill: '#0055a4', serif: 'Georgia,"Times New Roman",serif', ui: 'system-ui,-apple-system,"Segoe UI",sans-serif', rule: ['#0055a4', '#fffdf9', '#ef4135'], mark: '/mark.svg' } })).toBe(true);
+    expect(ok({ theme: { serif: 'Georgia;}body{color:red' } })).toBe(false);
+    expect(ok({ theme: { ui: 'x)' } })).toBe(false);
+    expect(ok({ theme: { rule: [] } })).toBe(false);
+    expect(ok({ theme: { rule: ['#000000', '#111111', '#222222', '#333333', '#444444', '#555555'] } })).toBe(false);
+    expect(ok({ theme: { rule: ['red'] } })).toBe(false);
+    expect(ok({ theme: { mark: 'https://example.org/mark.svg' } })).toBe(false);
+    expect(ok({ theme: { mark: '/../mark.svg' } })).toBe(false);
+  });
+  it('writes a theme as the page\'s own custom properties', async () => {
+    const { themeCss } = await import('../shared/city.ts');
+    expect(themeCss({ ink: '#eceae5', fill: '#da291c' })).toBe('html:root{--ink:#eceae5;--fill:#da291c}');
+    expect(themeCss({ rule: ['#0055a4', '#fffdf9', '#ef4135'], mark: '/mark.svg', serif: 'Georgia,serif' }))
+      .toBe(`html:root{--serif:Georgia,serif;--rule:linear-gradient(90deg,#0055a4 0% 33.33%,#fffdf9 33.33% 66.67%,#ef4135 66.67% 100%);--mark:url("/mark.svg");--mark-on:''}`);
   });
   it('takes the three kinds of seasons and no other', () => {
     const base = JSON.parse(readFileSync(join(ROOT, 'cities/seattle/city.json'), 'utf8')), ok = (seasons: unknown) => { try { check({ ...base, seasons }, 'seattle'); return true; } catch { return false; } };

@@ -112,10 +112,34 @@ export interface City {
   /** false takes away the engine's own credit in About: "Built on Living Boston" and "Part of Living World" */
   credit?: boolean;
   /**
-   * The page's colours, to match a site the city is shown on, as #rrggbb: `ink` the text, `deep` the dark behind the panels,
-   * `acc` links and what is on, `fill` the filled buttons (`acc` when left out), `on` the text on them. Each one left out keeps the engine's.
+   * The page's look, to match a site the city is shown on. Colours as #rrggbb: `ink` the text, `deep` the dark behind the
+   * panels, `acc` links and what is on, `fill` the filled buttons (`acc` when left out), `on` the text on them. `serif` and
+   * `ui` name the typefaces of the titles and of the rest. `rule` is a stripe across the top of the page, one to five colours
+   * in equal bands (a flag's), and `mark` a picture of the city's own static folder ("/mark.svg") put before the title.
+   * Each one left out keeps the engine's.
    */
-  theme?: Partial<Record<'ink' | 'deep' | 'acc' | 'fill' | 'on', string>>;
+  theme?: Theme;
+}
+/** A city's look: see City.theme. */
+export interface Theme { ink?: string; deep?: string; acc?: string; fill?: string; on?: string; serif?: string; ui?: string; rule?: string[]; mark?: string }
+const COLOUR = /^#[0-9a-f]{6}$/i, FONTS = /^[\w ,'"-]{1,200}$/, MARK = /^\/[a-z0-9-]+\.svg$/;
+/** Is this a theme, and nothing that could break out of the stylesheet it is written into? */
+export function themeOk(t: unknown): t is Theme {
+  return !!t && typeof t === 'object' && !Array.isArray(t) && Object.entries(t).every(([k, v]) =>
+    ['ink', 'deep', 'acc', 'fill', 'on'].includes(k) ? typeof v === 'string' && COLOUR.test(v)
+      : k === 'serif' || k === 'ui' ? typeof v === 'string' && FONTS.test(v)
+        : k === 'rule' ? Array.isArray(v) && v.length >= 1 && v.length <= 5 && v.every((x) => typeof x === 'string' && COLOUR.test(x))
+          : k === 'mark' && typeof v === 'string' && MARK.test(v));
+}
+/** The theme as the page's own custom properties, which outrank style.css's (html:root over :root). */
+export function themeCss(t: Theme): string {
+  const v: string[] = [], pc = (x: number) => +x.toFixed(2);
+  for (const k of ['ink', 'deep', 'acc', 'fill', 'on'] as const) if (t[k]) v.push(`--${k}:${t[k]}`);
+  if (t.serif) v.push(`--serif:${t.serif}`);
+  if (t.ui) v.push(`--ui:${t.ui}`);
+  if (t.rule) v.push(`--rule:linear-gradient(90deg,${t.rule.map((c, i, a) => `${c} ${pc((100 * i) / a.length)}% ${pc((100 * (i + 1)) / a.length)}%`).join(',')})`);
+  if (t.mark) v.push(`--mark:url("${t.mark}")`, `--mark-on:''`);
+  return `html:root{${v.join(';')}}`;
 }
 
 /** The engine's own credit, which every city shows in About unless its file says `"credit": false`. */
@@ -174,8 +198,8 @@ export function check(c: any, id: string): City {
   if (c.credit !== undefined && typeof c.credit !== 'boolean') bad('"credit" is true or false');
   if (c.runs !== undefined && typeof c.runs !== 'boolean') bad('"runs" is true or false');
   if (c.hideEmptyLayers !== undefined && typeof c.hideEmptyLayers !== 'boolean') bad('"hideEmptyLayers" is true or false');
-  // written into the page's own stylesheet, so nothing but a colour gets through
-  if (c.theme !== undefined && (!c.theme || typeof c.theme !== 'object' || !Object.entries(c.theme).every(([k, v]) => ['ink', 'deep', 'acc', 'fill', 'on'].includes(k) && typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v)))) bad('"theme" holds ink, deep, acc, fill and on, each a #rrggbb colour');
+  // written into the page's own stylesheet, so nothing but colours, typeface names and a picture of the city's own get through
+  if (c.theme !== undefined && !themeOk(c.theme)) bad('"theme" holds ink, deep, acc, fill and on (each a #rrggbb colour), serif and ui (typeface names), rule (one to five colours) and mark (a picture of the city\'s own, "/mark.svg")');
   if (c.seasons !== undefined && !['north', 'south', 'evergreen'].includes(c.seasons)) bad('"seasons" is "north", "south" or "evergreen"');
   return c as City;
 }

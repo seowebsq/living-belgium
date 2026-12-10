@@ -13,6 +13,15 @@ S, W, N, E = (CITY['bounds'][k] for k in ('south', 'west', 'north', 'east'))
 TILE = 1000
 def fwd(lon, lat): return (np.asarray(lon) - LON0) * M_LON, (np.asarray(lat) - LAT0) * M_LAT
 def inv(x, n): return np.asarray(x) / M_LON + LON0, np.asarray(n) / M_LAT + LAT0
+def tidal_by_name(L, names):
+    """The water areas of the map's layers L (osm_extract.py) that a city names tidal (bake.json "tidal"): by their own name,
+    or because a waterway of that name runs through them (the Garonne's water areas have no name; its line has)."""
+    if not names: return []
+    import shapely
+    hit = lambda n: any(k in (n or '') for k in names)
+    lines = [w[0] for w in L.get('waterway', []) if hit(w[2])]
+    tree = shapely.STRtree(lines) if lines else None
+    return [w[0] for w in L['water'] if hit(w[2]) or (tree is not None and len(tree.query(w[0], predicate='intersects')) > 0)]
 def to_local(geom):
     import shapely
     return shapely.transform(geom, lambda c: np.column_stack(fwd(c[:, 0], c[:, 1])))
