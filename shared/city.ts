@@ -55,6 +55,12 @@ export interface City {
    * Each needs a source record of that name in the city's registry.
    */
   transit?: { id: string; name: string; vehicles: string; gtfs?: string }[];
+  /**
+   * How leaves and grass follow the year. "north" is a northern temperate city, tuned on Boston, and is what a city gets
+   * when this is left out. "south" is the same calendar six months on. "evergreen" has no seasons: trees stay in leaf and
+   * grass stays green.
+   */
+  seasons?: 'north' | 'south' | 'evergreen';
   view: { open: Pose; openPhone?: Pose };
   /** saved views offered under Places */
   places?: [string, Partial<Pose>][];
@@ -170,6 +176,7 @@ export function check(c: any, id: string): City {
   if (c.hideEmptyLayers !== undefined && typeof c.hideEmptyLayers !== 'boolean') bad('"hideEmptyLayers" is true or false');
   // written into the page's own stylesheet, so nothing but a colour gets through
   if (c.theme !== undefined && (!c.theme || typeof c.theme !== 'object' || !Object.entries(c.theme).every(([k, v]) => ['ink', 'deep', 'acc', 'fill', 'on'].includes(k) && typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v)))) bad('"theme" holds ink, deep, acc, fill and on, each a #rrggbb colour');
+  if (c.seasons !== undefined && !['north', 'south', 'evergreen'].includes(c.seasons)) bad('"seasons" is "north", "south" or "evergreen"');
   return c as City;
 }
 
