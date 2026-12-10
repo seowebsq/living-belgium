@@ -105,6 +105,11 @@ export interface City {
   runs?: boolean;
   /** false takes away the engine's own credit in About: "Built on Living Boston" and "Part of Living World" */
   credit?: boolean;
+  /**
+   * The page's colours, to match a site the city is shown on, as #rrggbb: `ink` the text, `deep` the dark behind the panels,
+   * `acc` links and what is on, `fill` the filled buttons (`acc` when left out), `on` the text on them. Each one left out keeps the engine's.
+   */
+  theme?: Partial<Record<'ink' | 'deep' | 'acc' | 'fill' | 'on', string>>;
 }
 
 /** The engine's own credit, which every city shows in About unless its file says `"credit": false`. */
@@ -163,6 +168,8 @@ export function check(c: any, id: string): City {
   if (c.credit !== undefined && typeof c.credit !== 'boolean') bad('"credit" is true or false');
   if (c.runs !== undefined && typeof c.runs !== 'boolean') bad('"runs" is true or false');
   if (c.hideEmptyLayers !== undefined && typeof c.hideEmptyLayers !== 'boolean') bad('"hideEmptyLayers" is true or false');
+  // written into the page's own stylesheet, so nothing but a colour gets through
+  if (c.theme !== undefined && (!c.theme || typeof c.theme !== 'object' || !Object.entries(c.theme).every(([k, v]) => ['ink', 'deep', 'acc', 'fill', 'on'].includes(k) && typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v)))) bad('"theme" holds ink, deep, acc, fill and on, each a #rrggbb colour');
   return c as City;
 }
 

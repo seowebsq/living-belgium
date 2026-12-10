@@ -63,3 +63,12 @@ describe('outbound privacy', () => {
   it('identifies generically', async () => { let ua = ''; const srv = createServer((q, r) => { ua = String(q.headers['user-agent']); r.end('ok'); }); await new Promise<void>((f) => srv.listen(0, f)); await new Http(new AbortController().signal).text(`http://localhost:${(srv.address() as any).port}/`); srv.close(); expect(ua).not.toMatch(/boston|bosmap|@/i); });
   it('has no project name or contact in any adapter request', async () => { const { readdirSync, readFileSync } = await import('node:fs'), { ROOT } = await import('../server/src/core/load.ts'); const { ADAPTER_DIRS } = await import('../server/src/core/load.ts'), { existsSync } = await import('node:fs'), { join } = await import('node:path'); const bad = ADAPTER_DIRS.filter((d) => existsSync(d)).flatMap((d) => (readdirSync(d, { recursive: true }) as string[]).filter((f) => f.endsWith('.ts')).filter((f) => /living[- ]?boston|bosmap/i.test(readFileSync(join(d, f), 'utf8')))); expect(bad).toEqual([]); });
 });
+
+describe('aircraft', () => {
+  it('reads a declared emergency from the status or the squawk', async () => {
+    const { emergency } = await import('../server/src/adapters/air/_privacy.ts'), a = (o: object) => emergency({ hex: 'abc123', ...o });
+    expect(a({ squawk: '7700' })).toBe('general'); expect(a({ squawk: '7600' })).toBe('nordo'); expect(a({ squawk: '7500' })).toBe('unlawful');
+    expect(a({ emergency: 'minfuel', squawk: '1000' })).toBe('minfuel'); expect(a({ emergency: 'none', squawk: '7700' })).toBe('general');
+    expect(a({ squawk: '1000' })).toBeUndefined(); expect(a({ emergency: 'none' })).toBeUndefined(); expect(a({})).toBeUndefined();
+  });
+});

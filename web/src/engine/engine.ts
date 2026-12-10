@@ -18,6 +18,8 @@ export class Engine {
   /** display mode: see modes.ts. Listeners hear every change, including a fall back to the default. */
   mode: ModeId = 'default'; onMode: ((m: RenderMode) => void)[] = []; private modeK = 0;
   private modeTick = this.onFrame.push((dt) => this.fadeMode(dt));
+  /** how much the picture should look like an old print (0..1); it eases there over a second or so */
+  old = 0; private oldTick = this.onFrame.push((dt) => { const p = this.post; p.old += (this.old - p.old) * Math.min(1, dt * 2.5); if (Math.abs(this.old - p.old) < 0.003) p.old = this.old; });
   setMode(id: ModeId): RenderMode {
     try { const m = MODES[id]; if (!m) throw new Error('unknown mode ' + id); if (m.edges) { this.post.edges = m.edges; this.post.edgeFailed = false; } this.mode = id; }
     catch (e) { console.warn('display mode:', e); this.mode = 'default'; }

@@ -4,8 +4,12 @@ import { createHash, randomBytes } from 'node:crypto';
 export interface Ac {
   hex: string; type?: string; flight?: string; r?: string; t?: string; desc?: string; ownOp?: string; dbFlags?: number;
   category?: string; alt_baro?: number | 'ground'; alt_geom?: number; gs?: number; track?: number; true_heading?: number; mag_heading?: number;
-  baro_rate?: number; geom_rate?: number; squawk?: string; lat?: number; lon?: number; seen_pos?: number; nav_qnh?: number;
+  baro_rate?: number; geom_rate?: number; squawk?: string; emergency?: string; lat?: number; lon?: number; seen_pos?: number; nav_qnh?: number;
 }
+
+/** The emergency an aircraft's transponder declares (readsb's names), from its status or its squawk; undefined when none. */
+const SQUAWK: Record<string, string> = { '7500': 'unlawful', '7600': 'nordo', '7700': 'general' };
+export const emergency = (a: Ac) => (a.emergency && a.emergency !== 'none' && a.emergency !== 'reserved' ? a.emergency : SQUAWK[a.squawk ?? '']);
 
 const GOV = new RegExp([
   'POLICE', 'SHERIFF', 'TROOPER', 'MARSHAL', 'STATE OF ', 'COMMONWEALTH OF', 'CITY OF', 'COUNTY OF', 'TOWN OF', 'DEPARTMENT OF', '\\bDEPT\\b',

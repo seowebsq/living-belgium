@@ -1,6 +1,6 @@
 import { defineAdapter, distM, FT, HttpError, MPS_PER_KNOT, ts, type AdapterContext } from '../../core/adapter.ts';
 import { inBounds, type Entity } from '../../../../shared/model.ts';
-import { AIRLINE, CARRIERS, isHeli, privateId, withhold, type Ac } from './_privacy.ts';
+import { AIRLINE, CARRIERS, emergency, isHeli, privateId, withhold, type Ac } from './_privacy.ts';
 import { airlineName, route, warm } from './_routes.ts';
 import { AIRPORT, classify, RunwayLog } from './_runways.ts';
 import { CITY } from '../../../../shared/city.ts';
@@ -87,7 +87,7 @@ export default defineAdapter({
         expires: t0 + (via === 'adsb.fi' ? 60e3 : 200e3),
         props: {
           callsign: airline, type: a.t, typeName, category: a.category, onGround: ground || undefined, vr: vr == null ? undefined : +vr.toFixed(1),
-          squawk: a.squawk, airline: name, from: leg?.from, to: leg?.to, routeBasis: leg ? 'scheduled' : undefined,
+          squawk: a.squawk, emergency: emergency(a), airline: name, from: leg?.from, to: leg?.to, routeBasis: leg ? 'scheduled' : undefined,
           runway: rw?.rwy, phase: rw ? (rw.op === 'arr' ? `Landing runway ${rw.rwy}` : `Departing runway ${rw.rwy}`) : undefined, via,
         },
       });

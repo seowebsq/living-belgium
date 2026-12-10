@@ -379,7 +379,7 @@
   "observedLatency": "0.3 s",
   "license": "not read: neither feed names a licence or terms in its system_information",
   "class": "live",
-  "status": "active",
+  "status": "integrated",
   "tested": {
    "at": "2026-12-09",
    "result": "HTTP 200 from both. Dott 2,338 vehicles (1,942 bicycles, 396 scooters); Bolt 5,690, of which some 460 switched off. 1,051 blocks of 300 m with at least one vehicle."
@@ -548,7 +548,7 @@
   "observedLatency": "n/a",
   "license": "not read",
   "class": "static",
-  "status": "active",
+  "status": "baked",
   "tested": {
    "at": "2026-12-09",
    "result": "41,503 trees, 33,811 alive (7,220 removed, 300 stumps, 165 dead). Species filled for all but 54; 310 species of 80 genera. Height missing (0) for 6,605. Planting year empty for all."

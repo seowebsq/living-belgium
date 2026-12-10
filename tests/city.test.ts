@@ -70,6 +70,9 @@ describe('files', () => {
     expect(ok({ newsletter: { action: 'https://example.org/subscribe' } })).toBe(false);
     expect(ok({ home: 'boston.example.org' })).toBe(false);
     expect(ok({ credit: 'no' })).toBe(false);
+    expect(ok({ theme: { ink: '#fffaf0', deep: '#092e48', acc: '#ffd128', on: '#092e48' } })).toBe(true);
+    expect(ok({ theme: { ink: '#fff;}body{color:red' } })).toBe(false);
+    expect(ok({ theme: { glow: '#ffffff' } })).toBe(false);
   });
   it('credits the engine and the list of cities by https addresses', () => { for (const u of [ENGINE.repo, ENGINE.world[1]]) expect(new URL(u).protocol).toBe('https:'); });
 });

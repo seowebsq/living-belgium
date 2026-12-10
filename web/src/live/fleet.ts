@@ -70,6 +70,8 @@ export class Fleet {
     const e = t.e, p = e.props, cs = String(p.callsign ?? ''); let c = String(p.color ?? '');
     switch (e.kind) { case 'subway': t.model = 'subway'; break; case 'lightrail': t.model = 'trolley'; break; case 'commuter': t.model = 'coach'; c ||= '#80276C'; break; case 'amtrak': t.model = 'coach'; c ||= '#1c5c8c'; break; case 'bus': t.model = 'bus'; c ||= '#FFC72C'; break; case 'silverline': t.model = 'artic'; c = '#8a959c'; break; case 'shuttle': t.model = 'shuttle'; c ||= '#b5653a'; break; case 'ferry': t.model = 'ferry'; c = '#2f86a6'; break; case 'helicopter': t.model = 'heli'; c ||= '#c25b3a'; break; case 'aircraft': t.model = aircraftModel(String(p.type ?? ''), String(p.category ?? '')); c = AIRLINE.find(([r]) => r.test(cs))?.[1] ?? c; c ||= '#7d8a94'; break;
       case 'vessel': t.model = ({ cargo: 'container', container: 'container', tanker: 'tanker', tug: 'tug', pilot: 'boat', passenger: 'ferry', ferry: 'ferry', cruise: 'cruise', sailing: 'sail', fishing: 'fishing', research: 'fishing' } as any)[String(p.class)] ?? 'boat'; c ||= ({ cargo: '#3a5a7a', container: '#3a5a7a', tanker: '#9a4a38', tug: '#c98a2b', cruise: '#2f6da8', sailing: '#e8dcc0', fishing: '#3d7d78' } as any)[String(p.class)] ?? '#56707f'; break; }
+    // an aircraft declaring an emergency is drawn red, whatever its airline's colour
+    if ((e.kind === 'aircraft' || e.kind === 'helicopter') && p.emergency) c = '#d33a2c';
     if (c) t.color.set(c);
   }
   drop(id: string) { this.tracks.delete(id); if (this.selected === id) this.selected = null; }

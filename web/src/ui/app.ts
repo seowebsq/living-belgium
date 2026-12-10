@@ -28,6 +28,8 @@ type Sel = { t: 'entity'; id: string } | { t: 'event'; id: string } | { t: 'buil
 const BASIS: Record<string, string> = { observed: 'Observed', estimated: 'Estimated', scheduled: 'Scheduled, not confirmed', historical: 'Historical record', simulated: 'Simulated' };
 const STAT: Record<string, string> = { IN_TRANSIT_TO: 'Next stop', STOPPED_AT: 'Stopped at', INCOMING_AT: 'Arriving at' };
 const OCC: Record<string, string> = { EMPTY: 'empty', MANY_SEATS_AVAILABLE: 'many seats', FEW_SEATS_AVAILABLE: 'few seats', STANDING_ROOM_ONLY: 'standing room', CRUSHED_STANDING_ROOM_ONLY: 'packed', FULL: 'full', NOT_ACCEPTING_PASSENGERS: 'not boarding' };
+/** An aircraft's declared emergency (readsb's names, set by the server from its status or squawk), as said in its panel. */
+const EMERGENCY: Record<string, string> = { general: 'General emergency (7700)', nordo: 'Radio failure (7600)', unlawful: 'Unlawful interference (7500)', minfuel: 'Minimum fuel', lifeguard: 'Medical priority', downed: 'Downed aircraft' };
 const COMP = (d: number) => ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'][Math.round((((d % 360) + 360) % 360) / 45) % 8];
 const get = (k: string, d: any) => { try { return JSON.parse(localStorage.getItem('lb.' + k) ?? 'null') ?? d; } catch { return d; } }, put = (k: string, v: any) => { try { localStorage.setItem('lb.' + k, JSON.stringify(v)); } catch { /* private mode */ } };
 
@@ -96,7 +98,7 @@ export class App {
   private names = new Map<string, string>(); private srcName(id: string) { return this.names.get(id) ?? id; } setNames(l: SourceRecord[]) { for (const r of l) this.names.set(r.id, r.name); }
   private entity(e: Entity): (Node | null)[] {
     const p = e.props as any, air = e.kind === 'aircraft' || e.kind === 'helicopter', mv = MOVING.has(e.kind), rows: (Node | null)[] = []; let title = e.label, kick = layerOfEntity(e)?.name ?? e.kind; const tr = this.fleet.tracks.get(e.id);
-    if (air) { kick = p.typeName ?? p.type ?? (e.kind === 'helicopter' ? 'Helicopter' : 'Aircraft'); rows.push(p.from || p.to ? this.row('Route', [p.from, p.to].filter(Boolean).join(' → ')) : null, this.row('Altitude', p.onGround ? 'On the ground' : e.alt != null ? `${Math.round((e.alt / 0.3048) / 100) * 100} ft${p.vr > 1.5 ? ', climbing' : p.vr < -1.5 ? ', descending' : ''}` : null), this.row('Speed', e.speed ? `${Math.round(e.speed / 0.5144)} kt` : null), this.row('Heading', e.heading != null ? COMP(e.heading) : null), this.row('Callsign', p.callsign !== title ? p.callsign : null)); }
+    if (air) { kick = p.typeName ?? p.type ?? (e.kind === 'helicopter' ? 'Helicopter' : 'Aircraft'); const em = EMERGENCY[p.emergency as string]; if (em) rows.push(this.row('Emergency', [h('b', { class: 'live' }, em), h('p', { class: 'note' }, 'What its transponder sends, not confirmed. A code set by mistake is usually cleared within a minute.')])); rows.push(p.from || p.to ? this.row('Route', [p.from, p.to].filter(Boolean).join(' → ')) : null, this.row('Altitude', p.onGround ? 'On the ground' : e.alt != null ? `${Math.round((e.alt / 0.3048) / 100) * 100} ft${p.vr > 1.5 ? ', climbing' : p.vr < -1.5 ? ', descending' : ''}` : null), this.row('Speed', e.speed ? `${Math.round(e.speed / 0.5144)} kt` : null), this.row('Heading', e.heading != null ? COMP(e.heading) : null), this.row('Callsign', p.callsign !== title ? p.callsign : null)); }
     else if (e.kind === 'vessel') { kick = p.class ? `${p.class[0].toUpperCase()}${p.class.slice(1)} vessel` : 'Vessel'; rows.push(this.row('Status', p.status), this.row('Destination', p.dest), this.row('Speed', e.speed != null ? `${(e.speed / 0.5144).toFixed(1)} kt` : null), this.row('Length', p.length ? `${Math.round(p.length)} m` : null)); }
     else if (mv) { kick = ({ subway: 'Subway', lightrail: 'Trolley', commuter: 'Commuter rail', bus: 'Bus', silverline: 'Silver Line', ferry: 'Ferry', shuttle: 'Shuttle', amtrak: 'Amtrak' } as any)[e.kind]; title = ['Red', 'Orange', 'Blue'].includes(p.route) ? `${p.route} Line` : /^Green/.test(p.route) ? `Green Line ${p.route.slice(-1)}` : p.route === 'Mattapan' ? 'Mattapan trolley' : e.label; rows.push(this.row('Toward', p.to), this.row(STAT[p.status] ?? 'Stop', p.stop), this.row('Crowding', OCC[p.occupancy]), this.row('Car', p.vehicle), this.row('Train', p.train), this.row('Speed', e.speed ? fSpeed(e.speed) : null), tr?.u === 1 ? this.row('Position', 'Underground') : null); }
     else if (e.kind === 'bikeshare') { kick = TEXT.bikeshare ?? 'Bike share'; rows.push(this.row('Bikes', `${p.bikes ?? 0}${p.ebikes ? `, ${p.ebikes} electric` : ''}`), this.row('Scooters', p.scooters), this.row('Open docks', p.docks), this.row('Status', p.status)); }
@@ -267,7 +269,7 @@ export class App {
   private setYear(v: number, settle: boolean) {
     const s = this.span; if (!s) return; this.year = v > s.to ? Infinity : v >= s.to ? null : v; const y = this.year, past = y != null && y !== Infinity;
     void this.en.city.showYear(past ? y : null); if (this.yearEls?.label.isConnected) { this.yearEls.label.textContent = tr(this.yearText(y)); if (+this.yearEls.inp.value !== v) this.yearEls.inp.value = String(v); }
-    if (!settle) return;
+    this.oldLook(); if (!settle) return;
     const p = this.hooks.past; if (p && !past) p.show(null); else if (p) void p.best(this.en.rig.pose.x, this.en.rig.pose.z, y as number).then((m) => { if (this.year === y) { p.show(m?.id ?? null); this.pastNote(); } });
     void this.hooks.future?.show(y === Infinity || (y == null && this.wantsFuture())); this.pastNote();
   }
@@ -288,8 +290,13 @@ export class App {
   /** While a map of the past is on the ground, say which and whose it is, with a way back. */
   /** Back to the city as it is: no year, no old map. */
   private today() { if (this.playing) { clearInterval(this.playing); this.playing = null; } this.year = null; void this.en.city.showYear(null); this.hooks.past?.show(null); void this.hooks.future?.show(this.wantsFuture()); this.pastNote(); if (this.open === 'time') this.renderTime(); }
+  /**
+   * The picture turns into an old print the further back the year shown (or the old map's) lies: fully by 1940, not at all from 1985.
+   * ponytail: a straight ramp on the year; a per-map setting if some old maps want more or less of it.
+   */
+  private oldLook() { const y = this.year != null && this.year !== Infinity ? this.year : this.year == null ? this.hooks.past?.current?.year : undefined; this.en.old = y == null ? 0 : Math.min(1, Math.max(0, (1985 - y) / 45)); }
   private pastNote() {
-    const p = this.hooks.past, m = p?.current, y = this.year, old = document.getElementById('pastnote');
+    this.oldLook(); const p = this.hooks.past, m = p?.current, y = this.year, old = document.getElementById('pastnote');
     if (!m && y == null) { if (old) document.body.removeChild(old); return; }
     const el = old ?? h('div', { id: 'pastnote', role: 'status' }); if (!old) document.body.append(el);
     const text = y === Infinity ? ` Buildings approved or rising · ${this.hooks.future?.credit ?? ''}` : m ? ` ${m.photo ? 'Air photograph' : m.name.replace(/\s*\([^)]*\)\s*$/, '')}${y != null && m.year !== y ? ` (${m.year})` : ''} · ${m.credit}` : ' No map of that time for the place in view';
