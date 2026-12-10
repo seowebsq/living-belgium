@@ -263,5 +263,29 @@
   },
   "limitations": "Cheap sensors on people's houses: in fog and damp air they read too high, and none is calibrated. They are shown as citizens' measurements, apart from the official stations, and no rule reads them. Every place is rounded to a thousandth of a degree (some 100 m), also where the network gave it exactly; indoor sensors are left out, as are temperature, humidity and noise, and a sensor at its ceiling of 999.9.",
   "adapter": "cities/vilvoorde/adapters/env/citizen-air.ts"
+ },
+ {
+  "id": "dhmv-roofs",
+  "name": "Roofs measured from the air (Digitaal Hoogtemodel Vlaanderen II)",
+  "provider": "Digitaal Vlaanderen",
+  "category": "geodata",
+  "docs": "https://www.vlaanderen.be/digitaal-vlaanderen/onze-oplossingen/earth-observation-data-science-eodas/het-digitaal-hoogtemodel/digitaal-hoogtemodel-vlaanderen-ii",
+  "endpoint": "https://geo.api.vlaanderen.be/DHMV/wcs",
+  "dataType": "WCS 2.0.1, coverage DHMVII_DSM_1m: the height of the surface for every square metre (roofs and trees included), GeoTIFF in Lambert 72, heights in TAW",
+  "coverage": "Flanders; asked for the square kilometres of the map that have buildings",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "none published; fetched once, 193 squares of 4 MB, kept as 369 MB",
+  "updateFrequency": "none: flown 2013-2015",
+  "observedLatency": null,
+  "license": "Modellicentie voor gratis hergebruik v1.0 (as its record in the Flemish catalogue states). To be named as: Bron: Digitaal Vlaanderen",
+  "class": "static",
+  "status": "baked",
+  "tested": {
+   "at": "2026-12-10",
+   "result": "101,814 footprints of the map: 92,927 built with a measured form (29,630 as one flat top, 15,465 as one sloping roof, 47,832 in two to eight parts), 8,877 with nothing standing at the time of the flight, 10 too small. In a square of 300 m in the centre the built form lies 0.55 m from the measured surface on average, where a flat top at the middle height lies 1.89 m from it; in two squares of the suburbs 1.0 m against 1.6 m."
+  },
+  "limitations": "The footprint is the map's (Overture), only the form above it is measured. A footprint is cut straight across, up to three times over, where two roofs fit the heights much better than one (a house and its extension, the wings of a school), and each part gets one simple roof: flat, one slope, a ridge or a hip, with eaves and ridge at the measured heights. Round towers, dormers and roofs that meet at an angle are not made. Where the map's outline lies a metre beside the real wall, the edge of the roof is off by as much. The ground is taken from the lowest of the surface round the house, not from the terrain model. A tree over a roof is measured as roof. A house built after 2015 keeps the map's box, and one pulled down since still stands if the map still has it.",
+  "adapter": "cities/vilvoorde/bake/roofs.py"
  }
 ]

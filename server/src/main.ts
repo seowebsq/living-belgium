@@ -283,7 +283,8 @@ async function wiki(req: IncomingMessage, res: ServerResponse, rel: string) {
 }
 async function image(req: IncomingMessage, res: ServerResponse, q: URLSearchParams) {
   const url = q.get('u') ?? '';
-  if (!allowedImage(url)) return send(req, res, { error: 'not allowed' }, 403);
+  // a camera or the radar, or a photograph from where the city's building cards take theirs (images in its adapters/civic/_building.ts)
+  if (!allowedImage(url) && !(await cityHelper<{ images?: string[] }>('adapters/civic/_building.ts', 'BUILDING'))?.images?.some((p) => url.startsWith(p) && !url.includes('..'))) return send(req, res, { error: 'not allowed' }, 403);
   try {
     const { type, body } = await cached('i:' + url, 60000, () => relay.run(async () => {
       const r = await fetch(url, { signal: AbortSignal.timeout(15000), headers: { 'user-agent': userAgent() }, redirect: 'error' });

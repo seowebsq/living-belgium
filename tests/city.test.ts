@@ -102,3 +102,10 @@ describe('renderer portability', () => {
   it('keeps the default display mode free of extra passes', async () => { const { MODES } = await import('../web/src/engine/modes.ts'); expect(MODES.default).toEqual({ id: 'default', edges: null, overlay: false, mono: false }); for (const [id, m] of Object.entries(MODES)) { expect(m.id).toBe(id); if (m.edges) { for (const c of [...m.edges.line, ...m.edges.back]) { expect(c).toBeGreaterThanOrEqual(0); expect(c).toBeLessThanOrEqual(1); } expect(m.edges.keep).toBeLessThan(1); } } });
   it('orders quality tiers sensibly', async () => { const { SETTINGS, TIERS } = await import('../web/src/engine/device.ts'); for (let i = 1; i < TIERS.length; i++) { const a = SETTINGS[TIERS[i - 1]], b = SETTINGS[TIERS[i]]; expect(b.maxPx).toBeGreaterThan(a.maxPx); expect(b.city).toBeGreaterThan(a.city); expect(b.budget).toBeGreaterThan(a.budget); } expect(SETTINGS.high.refl && SETTINGS.high.ao).toBe(true); });
 });
+
+describe('simulated blast', () => {
+  it('moves its shock front about as fast as a real one: 2 km in ~4 s, 5 km in ~13 s', async () => {
+    const { shockFront } = await import('../web/src/live/blast.ts'), at = (m: number) => { let t = 0; while (shockFront(t) < m) t += 0.01; return t; };
+    expect(at(2000)).toBeGreaterThan(3); expect(at(2000)).toBeLessThan(5); expect(at(5000)).toBeGreaterThan(11); expect(at(5000)).toBeLessThan(15);
+  });
+});

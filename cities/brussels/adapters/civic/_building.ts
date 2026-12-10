@@ -57,8 +57,10 @@ export function find(cell: [number, number], list: any[], x: number, y: number):
 /** "1909", or the period an estimated year falls in. */
 export const built = (year: number, exact: boolean) => { const p = PERIODS.find(([a, b]) => year >= a && year <= b); return !year ? '' : exact || !p ? String(year) : `between ${p[0]} and ${p[1]} (estimated for the neighbourhood)`; };
 
-export interface BuildingFacts { title: string; rows: [string, string][]; links: [string, string][]; source: string }
+export interface BuildingFacts { title: string; rows: [string, string][]; links: [string, string][]; source: string; image?: { src: string; alt: string; credit: string } }
 export const BUILDING = {
+  /** Where its photographs come from: the engine's /api/img passes nothing else on. */
+  images: [`${FICHE}/medias/buildings/`],
   async run(lat: number, lon: number, lang = 'nl'): Promise<BuildingFacts | null> {
     const [x, y] = lambert72(lat, lon), cx = Math.floor(x / 1000), cy = Math.floor(y / 1000), key = (c: number[]) => `${c[0]}_${c[1]}`;
     // a building is filed in the cell of its first point: its own cell first, then the ones across an edge within 250 m
@@ -67,18 +69,21 @@ export const BUILDING = {
     let hit: ReturnType<typeof find> = null;
     for (const c of near) { hit = find(c, await j(`${SITE}/data/gb/${key(c)}.json`), x, y); if (hit) break; }
     if (!hit) return null;
-    const rows: [string, string][] = [], links: [string, string][] = [], fr = lang === 'fr';
+    const rows: [string, string][] = [], links: [string, string][] = [], fr = lang === 'fr'; let image: BuildingFacts['image'];
     let year = built(hit.year, hit.exact);
     // an exact year comes from a point of the heritage inventory on the footprint: its name, type and page
     if (hit.exact) for (const k of new Set(hit.outline.map(([px, py]) => key([Math.floor(px / 1000), Math.floor(py / 1000)])))) {
       const p = (await j(`${SITE}/data/e/${k}.json`)).find((q) => Array.isArray(q) && inside(hit!.outline, +q[1], +q[2])); if (!p) continue;
       const name = String((fr ? p[4] || p[3] : p[3] || p[4]) ?? ''), type = String((fr ? p[10] || p[9] : p[9] || p[10]) ?? ''), path = String((fr ? p[8] || p[7] : p[7] || p[8]) ?? '');
       if (name) rows.push(['Name', name]); if (type) rows.push(['Type', type]); if (+p[5]) year = String(+p[5]); if (p[6]) rows.push(['Heritage', 'protected']);
-      if (path.startsWith('/')) links.push(['Its page in the heritage inventory', FICHE + path]); break;
+      if (path.startsWith('/')) links.push(['Its page in the heritage inventory', FICHE + path]);
+      // the inventory's photograph, as Brussel Vroeger's own card shows it
+      if (/^[\w.-]+\.(jpe?g|png)$/i.test(String(p[13] ?? ''))) image = { src: `${FICHE}/medias/buildings/${p[13]}`, alt: name, credit: 'Photograph: urban.brussels, Inventory of the architectural heritage (CC BY 4.0)' };
+      break;
     }
     if (year) rows.unshift(['Built', year]); if (hit.height > 0) rows.push(['Measured height', `${Math.round(hit.height)} m`]);
     if (!rows.length) return null;
     links.unshift(['See this place through time on Brussel Vroeger', `${VIEW[lang] ?? VIEW.nl}?gebouwen#${Math.round(x)},${Math.round(y)},-2,nu,split,50`]);
-    return { title: 'About this building', rows, links, source: 'Gathered by Brussel Vroeger from UrbIS 3D (Paradigm, CC0), the inventory of architectural heritage (urban.brussels, CC BY 4.0) and the cadastre (FPS Finance, CC BY 4.0).' };
+    return { ...(image ? { image } : {}), title: 'About this building', rows, links, source: 'Gathered by Brussel Vroeger from UrbIS 3D (Paradigm, CC0), the inventory of architectural heritage (urban.brussels, CC BY 4.0) and the cadastre (FPS Finance, CC BY 4.0).' };
   },
 };

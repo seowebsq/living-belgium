@@ -1,6 +1,7 @@
 import { Tours } from './live/tours.ts';
 import { Future } from './live/future.ts';
 import { PastMaps } from './live/pastmaps.ts';
+import { Blast } from './live/blast.ts';
 import { Overlays } from './live/overlays.ts';
 import './style.css';
 import * as THREE from 'three';
@@ -56,7 +57,10 @@ const future = new Future(en.scene); void future.load().then((any) => { if (any 
 const tours = new Tours(en.scene, (x, z) => en.city.height(x, z)); void tours.load();
 const past = new PastMaps(en.scene, (x, z) => en.city.height(x, z), () => ({ x: en.rig.pose.x, z: en.rig.pose.z, mpp: en.mpp })); void past.load(); setInterval(() => { if (past.current) past.update(); }, 400);
 const overlays = new Overlays(en.scene, (x, z) => en.city.height(x, z)); if (CITY.runs) overlays.addLive({ id: 'shared-runs', name: 'Runs from visitors', color: '#ff5a3c', group: 'Streets' }, '/api/runs', true); void overlays.load().then(() => overlays.sync());
-const app = new App(en, live, fleet, world, clock, { radar, drawHood, plain: (v) => (U.uPlain.value = v ? 1 : 0), overlays: () => overlays.sync(), runs: () => overlays.refresh('shared-runs'), replay: (l, own = true) => replay.play(l, () => app.say(own ? 'That was your run' : 'That was the loop'), !own), replayShown: () => replay.shown, replayHide: () => replay.stop(), past, future, tours });
+// a simulated explosion where the visitor clicks next, on the rail only with ?boom (ui/app.ts)
+let aim = false; const setAim = (on: boolean) => { aim = on; canvas.classList.toggle('aim', on); app.boomNote(on && 'aim', () => setAim(false)); };
+const blast = new Blast(en, (on) => app.boomNote(on, () => blast.stop())); en.onFrame.push((dt) => blast.tick(dt));
+const app = new App(en, live, fleet, world, clock, { radar, boom: () => (blast.on ? blast.stop() : setAim(!aim)), drawHood, plain: (v) => (U.uPlain.value = v ? 1 : 0), overlays: () => overlays.sync(), runs: () => overlays.refresh('shared-runs'), replay: (l, own = true) => replay.play(l, () => app.say(own ? 'That was your run' : 'That was the loop'), !own), replayShown: () => replay.shown, replayHide: () => replay.stop(), past, future, tours });
 // running loops a city suggests (cities/<id>/bake: routes/routes.json), listed under Places. Quiet in a city that has none.
 void fetch('/city/routes/routes.json', { priority: 'low' }).then((r) => (r.ok ? r.json() : null)).then((d) => { if (Array.isArray(d?.routes)) app.loops = d.routes; }, () => {}); app.learnYears(); app.hoods = en.city.meta.hoods; app.labelsOn = () => labels.on; app.setLabels = (v) => { labels.on = v; try { localStorage.setItem('lb.labels', JSON.stringify(v)); } catch { /* ignore */ } };
 fetch('/api/sources', { priority: 'low' }).then((r) => r.json()).then((l) => app.setNames(l)).catch(() => {});
@@ -104,6 +108,7 @@ const learnRuns = () => fetch('/api/runs', { cache: 'no-store', headers: { 'x-ru
 /** Where a click meets the ground: the terrain is stepped down to, since it is not flat. */
 const groundUnder = (ray: THREE.Ray) => { const p = new THREE.Vector3(); let y = 0; for (let i = 0; i < 4; i++) { const t = (y - ray.origin.y) / ray.direction.y; if (!(t > 0) || !Number.isFinite(t)) return null; ray.at(t, p); y = en.city.height(p.x, p.z); } return p; };
 canvas.addEventListener('click', (e) => { if (en.rig.wasDrag) return;
+  if (aim) { const g = groundUnder(en.rig.ray(e.clientX, e.clientY)); if (g) { setAim(false); blast.start(g.x, g.z); } return; }
   if (keeper && allRuns && layer('o:shared-runs')?.on) { const g = groundUnder(en.rig.ray(e.clientX, e.clientY)), id = g && nearestRun(allRuns, g.x, -g.z, Math.max(30, en.mpp * 8)); if (id) { if (confirm(tr('Remove this run for everyone?'))) void removeAny(id, keeper).then((ok) => { if (!ok) { forgetKeeper(); app.say('That token does not remove runs. Open the page again to give another.'); return; } app.say('Run removed'); void fetch('/api/runs', { cache: 'no-store', headers: { 'x-run-token': keeper } }).then((r) => r.json()).then((d) => { if (d.ids) allRuns = d; }, () => {}); overlays.refresh('shared-runs'); }, () => app.say('The run could not be removed. Try again later.')); return; } }
   const [x, y] = at(e), m = world.pick(x, y); if (m) { app.select({ t: m.ev ? 'event' : 'entity', id: m.id }); return; } const t = fleet.pick(x, y, en.rig.cam, canvas.clientWidth, canvas.clientHeight); if (t) { app.select({ t: 'entity', id: t.e.id }); return; } const ray = en.mpp < 5 ? en.rig.ray(e.clientX, e.clientY) : null, b = ray ? en.city.pick(ray) : null, f = ray ? future.pick(ray) : null; if (f && (!b || f.dist <= ray!.origin.distanceTo(b.point))) app.select({ t: 'building', name: f.m.n, x: (f.m.b[0] + f.m.b[2]) / 2, z: (f.m.b[1] + f.m.b[3]) / 2, top: f.m.b[5], base: f.m.b[4], kick: f.m.s ? 'Under construction' : 'Approved, not yet built', prov: future.credit ? `Form: ${future.credit}` : undefined, rec: { d: f.m.p } }); else if (b) app.select({ t: 'building', id: b.id, name: b.name, x: b.x, z: b.z, top: b.top, base: b.base }); else app.select(null); });
 canvas.addEventListener('dblclick', (e) => { const p = en.city.ground(en.rig.ray(e.clientX, e.clientY)); const [x, y] = at(e), t = fleet.pick(x, y, en.rig.cam, canvas.clientWidth, canvas.clientHeight); if (t) { app.select({ t: 'entity', id: t.e.id }); app.follow(); } else if (p) en.rig.flyTo({ x: p.x, z: p.z, dist: Math.max(400, en.rig.goal.dist * 0.5) }); });

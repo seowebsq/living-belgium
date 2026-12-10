@@ -12,7 +12,9 @@ if [ ! -s "$Z" ]; then
     printf 'header = "Ocp-Apim-Subscription-Key: %s"\n' "$KEY" | curl -fSL --retry 3 -K - -o "$Z.part" https://api.delijn.be/gtfs/static/v3/gtfs_transit.zip && mv "$Z.part" "$Z" || { rm -f "$Z.part"; echo "De Lijn's timetable could not be fetched: bus lines will be missing"; }
   else echo "no DELIJN_STATIC_KEY: bus lines are not drawn"; fi
 fi
-sh tools/bake/world.sh
+# the roofs as they were measured from the air (Digitaal Hoogtemodel Vlaanderen II), fitted to the map's footprints just
+# before the tiles are built: about 350 MB the first time, kept in $G/dhm. Where there are no heights the map's boxes stay.
+PREBAKE="cities/vilvoorde/bake/roofs.py" sh tools/bake/world.sh
 # the python the worldwide bake set up: in Scripts on Windows, in bin elsewhere
 PY=$ROOT/.geo/venv-world/bin/python; [ -d "$ROOT/.geo/venv-world/Scripts" ] && PY=$ROOT/.geo/venv-world/Scripts/python
 "$PY" "cities/$CITY/bake/runs.py" "$OUT"

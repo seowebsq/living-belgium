@@ -46,10 +46,13 @@ it('takes a train round by the rails, not across the fields', () => {
 });
 
 it('links a building to its page on woningprofiel.be', async () => {
-  const { adresPad, FLOOD } = await import('../adapters/civic/_building.ts');
+  const { adresPad, FLOOD, inventory, BUILDING } = await import('../adapters/civic/_building.ts');
   expect(adresPad('Spiegelstraat 48, 1800 Vilvoorde', 2280987)).toBe('/adres/spiegelstraat-48-vilvoorde-2280987');
   expect(adresPad('Nowélei (Jean Baptiste) 19, 1800 Vilvoorde', 5)).toBe('/adres/nowelei-jean-baptiste-19-vilvoorde-5');
   expect(FLOOD.length).toBe(4);
+  // a photograph is only ever asked of the inventory itself, and only the Beeldbank's are passed on
+  expect(await inventory('https://example.com/aanduidingsobjecten/1')).toEqual({});
+  expect(BUILDING.images).toEqual(['https://beeldbank.onroerenderfgoed.be/images/']);
 });
 
 it('names a permit by what is asked for and marks it at the middle of its ground', async () => {
