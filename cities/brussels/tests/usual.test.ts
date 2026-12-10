@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest';
-import { Store } from '../server/src/core/store.ts';
-import type { Ctx } from '../server/src/intel/engine.ts';
-import type { CityEvent, Entity } from '../shared/model.ts';
-import { RULES, transit } from '../cities/brussels/rules.ts';
+import { Store } from '../../../server/src/core/store.ts';
+import type { Ctx } from '../../../server/src/intel/engine.ts';
+import type { CityEvent, Entity } from '../../../shared/model.ts';
+import { RULES, transit } from '../rules.ts';
 
 // a fake engine whose baselines are given: what each rule says against them, and that it says nothing on too short a past
 const now = Date.parse('2026-12-09T20:30:00+01:00');
