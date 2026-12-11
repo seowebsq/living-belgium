@@ -5,6 +5,7 @@ import { extname, join, normalize } from 'node:path';
 import { brotliCompressSync, constants, gunzipSync, gzip, gzipSync } from 'node:zlib';
 import { promisify } from 'node:util';
 import { inBounds, type Entity } from '../../shared/model.ts';
+import { tileBbox } from '../../shared/geo.ts';
 import { Busy, BodyCache, clientKey, Gate, RateLimiter } from './core/guard.ts';
 import { installLog } from './core/log.ts';
 import { startWatchdog } from './core/watchdog.ts';
@@ -223,7 +224,8 @@ async function past(res: ServerResponse, rel: string) {
   if (!m || !map || +m[2] < map.z[0] || +m[2] > map.z[1] || +m[3] >= 2 ** +m[2] || +m[4] >= 2 ** +m[2]) { res.writeHead(404, { 'cache-control': 'public, max-age=3600' }).end(); return; }
   try {
     const out = await relay.run(async () => {
-      const r = await fetch(map.url.replace('{z}', m[2]).replace('{x}', m[3]).replace('{y}', m[4]), { signal: AbortSignal.timeout(15000), headers: { 'user-agent': userAgent() }, redirect: 'error' });
+      // a tile service is asked for the tile by its numbers, a WMS for the tile's square
+      const r = await fetch(map.url.replace('{z}', m[2]).replace('{x}', m[3]).replace('{y}', m[4]).replace('{bbox}', tileBbox(+m[2], +m[3], +m[4])), { signal: AbortSignal.timeout(15000), headers: { 'user-agent': userAgent() }, redirect: 'error' });
       if (!r.ok) return null; const b = Buffer.from(await r.arrayBuffer());
       // some tile services label every answer as plain bytes, so the picture is known by how it starts
       const type = b[0] === 0x89 && b[1] === 0x50 ? 'image/png' : b[0] === 0xff && b[1] === 0xd8 ? 'image/jpeg' : ''; return type && b.length <= 3e6 ? { type, b } : null;

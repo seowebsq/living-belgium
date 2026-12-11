@@ -12,6 +12,12 @@ const ent = (id: string, o: Partial<Entity> = {}): Entity => ({ id, kind: 'bus',
 const evt = (id: string, o: Partial<CityEvent> = {}): CityEvent => ({ id, kind: '311', source: 's', title: id, t: 1, severity: 0, basis: 'observed', props: {}, ...o });
 
 describe('helpers', () => {
+  it('gives a WMS the square of a web mercator tile', async () => {
+    const { tileBbox } = await import('../shared/geo.ts');
+    expect(tileBbox(0, 0, 0)).toBe('-20037508.34,-20037508.34,20037508.34,20037508.34');
+    expect(tileBbox(1, 1, 0)).toBe('0.00,0.00,20037508.34,20037508.34');
+    expect(tileBbox(15, 17604, 10744)).toBe('1492050.79,6896454.44,1493273.78,6897677.43'); // over Berlin: 17604 × 1222.99 m − 20037508.34 m
+  });
   it('reads epoch seconds', () => {
     expect(ts(1796069521)).toBe(1796069521000); expect(ts('nope')).toBeUndefined();
   });

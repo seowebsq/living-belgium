@@ -7,3 +7,8 @@ export const toX = (lon: number) => (lon - CENTER.lon) * M_LON;
 export const toZ = (lat: number) => -(lat - CENTER.lat) * M_LAT;
 export const toLon = (x: number) => x / M_LON + CENTER.lon;
 export const toLat = (z: number) => -z / M_LAT + CENTER.lat;
+/** A web mercator tile's square in metres, minx,miny,maxx,maxy: what a WMS is asked for, {bbox} in an old map's address. */
+export function tileBbox(z: number, x: number, y: number): string {
+  const R = 20037508.342789244, s = (2 * R) / 2 ** z;
+  return [-R + x * s, R - (y + 1) * s, -R + (x + 1) * s, R - y * s].map((v) => v.toFixed(2)).join(',');
+}
