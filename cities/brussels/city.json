@@ -1146,6 +1146,9 @@
         "Een onafhankelijk experiment. Niet verbonden met of goedgekeurd door een gegevensleverancier. Niet voor navigatie, veiligheid of reisbeslissingen.": "Une expérience indépendante. Sans lien avec un fournisseur de données, ni approuvée par l'un d'eux. Pas pour la navigation, la sécurité ou les décisions de voyage.",
         "Centrum": "Centre",
         "Hele stad": "Toute la ville",
+        "Brussel-Noord": "Bruxelles-Nord",
+        "Brussel-Centraal": "Bruxelles-Central",
+        "Brussel-Zuid": "Bruxelles-Midi",
         "Vliegtuigen": "Avions",
         "Warandepark en Justitiepaleis": "Parc de Bruxelles et Palais de justice",
         "Jubelpark en Leopoldpark": "Cinquantenaire et parc Léopold",
@@ -1227,6 +1230,9 @@
         "Een onafhankelijk experiment. Niet verbonden met of goedgekeurd door een gegevensleverancier. Niet voor navigatie, veiligheid of reisbeslissingen.": "An independent experiment. Not affiliated with or endorsed by any data provider. Not for navigation, safety or travel decisions.",
         "Centrum": "Centre",
         "Hele stad": "Whole city",
+        "Brussel-Noord": "Brussels-North",
+        "Brussel-Centraal": "Brussels-Central",
+        "Brussel-Zuid": "Brussels-South (Midi)",
         "Vliegtuigen": "Aircraft",
         "Warandepark en Justitiepaleis": "Brussels Park and Palace of Justice",
         "Jubelpark en Leopoldpark": "Cinquantenaire and Leopold Park",
@@ -1327,6 +1333,18 @@
     [
       "Centrum",
       { "x": 0, "z": 0, "dist": 4500, "az": 20, "tilt": 36 }
+    ],
+    [
+      "Brussel-Noord",
+      { "x": 588, "z": -1442, "dist": 1300, "az": 20, "tilt": 42 }
+    ],
+    [
+      "Brussel-Centraal",
+      { "x": 303, "z": 116, "dist": 1300, "az": 20, "tilt": 42 }
+    ],
+    [
+      "Brussel-Zuid",
+      { "x": -1125, "z": 1223, "dist": 1300, "az": 20, "tilt": 42 }
     ],
     [
       "Brussels Airport",
