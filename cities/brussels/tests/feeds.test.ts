@@ -57,14 +57,13 @@ it('turns Lambert 72 back into degrees', async () => {
 
 it('shows a report about a public thing and nothing about a person', async () => {
   const { reports } = await import('../adapters/civic/fixmystreet.ts');
-  const now = Date.parse('2026-12-09T00:30:00+01:00');
-  const r = (id: number, p: object = {}) => ({ id, creationDate: '2026-12-08T23:45:15.186636', status: 'PROCESSING', privateLocation: false, visibility: 'ALL', location: { coordinates: { x: 153452.37, y: 164836.59 }, address: { streetNumber: '184', streetNameFr: 'Chaussée de La Hulpe', streetNameNl: 'Terhulpsesteenweg' } }, category: { nameNl: 'Stadsmeubilair / Paaltje / beschadigd', nameEn: 'Public furniture / Bollard / damaged' }, responsibleDepartment: { contact: { emailAddress: 'x@example.org' } }, ...p });
-  const out = reports([r(1), r(2, { privateLocation: true }), r(3, { visibility: 'OWNER' }), r(4, { category: { nameNl: 'Achtergelaten voertuig / Auto', nameEn: 'Abandoned vehicle / Car' } }), r(5, { creationDate: '2026-12-07T09:00:00' }), r(6, { status: 'CLOSED', category: { nameNl: 'Openbare netheid / Sluikstort', nameEn: 'Public cleanliness / Illegal dumping' } })], now);
-  expect(out.map((e) => e.id)).toEqual(['fixmystreet:1', 'fixmystreet:6']);
-  expect(out[0]).toMatchObject({ kind: '311', title: 'Stadsmeubilair: paaltje', detail: 'Gemeld via Fix My Street, in behandeling', place: 'Chaussée de La Hulpe - Terhulpsesteenweg', severity: 0, basis: 'observed', t: Date.parse('2026-12-08T23:45:15+01:00'), props: { topic: 'other', status: 'in behandeling' } });
-  expect(out[0].lat).toBeCloseTo(50.794, 2); expect(out[0].lon).toBeCloseTo(4.418, 2);
-  expect(out[1]).toMatchObject({ title: 'Openbare netheid: sluikstort', props: { topic: 'litter', status: 'afgehandeld' } });
-  expect(JSON.stringify(out)).not.toMatch(/184|example\.org/);              // no house number, no contact
+  const now = Date.parse('2026-12-11T10:00:00+01:00');
+  const r = (id: number, p: object = {}, at: [number, number] = [4.3436, 50.8622]) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: at }, properties: { gid: id, fims_id: id, createddate: '2026-12-06', status: 'PROCESSING', head_category: 1002, category: 4011, road_fr: 'Rue de Ribaucourt', road_nl: 'de Ribaucourtstraat', housenr: '137', comment: 'a neighbour wrote this', comment_reporter: 'and this', pic_list: '{x.jpg}', ...p } });
+  const out = reports([r(1), r(2, { head_category: 1200 }), r(3, { createddate: '2026-11-20' }), r(4, { head_category: 1004, status: 'CLOSED' }), r(5, {}, [5.9, 50.86]), r(6, { head_category: 4242 }), r(7, { createddate: 'yesterday' })], now);
+  expect(out.map((e) => e.id)).toEqual(['fixmystreet:1', 'fixmystreet:4']);
+  expect(out[0]).toMatchObject({ kind: '311', title: 'Openbare netheid', detail: 'Gemeld via Fix My Street op 06/12, in behandeling', place: 'Rue de Ribaucourt - de Ribaucourtstraat', lat: 50.8622, lon: 4.3436, severity: 0, basis: 'observed', t: Date.parse('2026-12-06T12:00:00+01:00'), props: { topic: 'litter', status: 'in behandeling' } });
+  expect(out[1]).toMatchObject({ title: 'Melding over de openbare ruimte', props: { topic: 'other', status: 'afgehandeld' } });
+  expect(JSON.stringify(out)).not.toMatch(/137|neighbour|x\.jpg/);
 });
 
 it('writes a king\'s number in capitals on a Villo station', async () => {
@@ -201,4 +200,28 @@ it('counts shared scooters and bicycles by block, and keeps no vehicle of its ow
   expect(big.lat).toBeCloseTo(50.8467, 4);
   expect(out.find((e) => e !== big)).toMatchObject({ label: '1 deelvoertuig', props: { bikes: 0, titles: { fr: '1 véhicule partagé' } } });
   expect(JSON.stringify(out)).not.toContain('secret');
+});
+
+it('gives a train its calls from the NMBS feed and the timetable, and counts a station\'s departures', async () => {
+  const { stations, learn, calls, board, dayStart } = await import('../adapters/transit/nmbs.ts');
+  const day = dayStart('20261214'), at = (hms: string) => day / 1000 + hms.split(':').reduce((s, v) => s * 60 + +v, 0);
+  expect(day).toBe(Date.parse('2026-12-14T00:00:00+01:00')); expect(dayStart('20260701')).toBe(Date.parse('2026-07-01T00:00:00+02:00'));
+  const f = Object.fromEntries(Object.entries({
+    'translations.txt': 'table_name,field_name,record_id,record_sub_id,field_value,language,translation\nstops,stop_name,,,Bruxelles-Nord,nl,Brussel-Noord\n',
+    'stops.txt': 'stop_id,stop_lat,stop_lon,stop_name\ngs:n:1,50.88,4.70,Leuven\ngs:n:8812005,50.86,4.36,Bruxelles-Nord\ngs:n:3,50.84,4.34,Midi\n',
+    'routes.txt': 'route_id,route_short_name,route_type\nr1,IC,2\nr2,BUS,3\n',
+    'trips.txt': 'route_id,trip_headsign,trip_id,trip_short_name\nr1,"Midi, par ici",t1,2203\nr2,x,t2,9\nr1,x,other,1\n',
+    'stop_times.txt': 'arrival_time,departure_time,stop_id,stop_sequence,trip_id\n19:21:00,19:23:00,gs:n:8812005_4,2,t1\n19:03:00,19:06:00,gs:n:1_2,1,t1\n19:32:00,19:32:00,gs:n:3_8,3,t1\n10:00:00,10:00:00,gs:n:1_2,1,other\n',
+  }).map(([k, v]) => [k, Buffer.from(v)]));
+  const tt = { stops: stations(f), trips: new Map(), calls: new Map() }; learn(tt, f, new Set(['t1', 't2', 'gone']));
+  expect([...tt.trips]).toEqual([['t1', { label: 'IC', number: '2203', bus: false }], ['t2', { label: 'BUS', number: '9', bus: true }], ['gone', { label: 'Trein', number: '', bus: false }]]);
+  // Leuven: left 6 minutes late; Noord: nothing said, so the timetable's times, 6 minutes later; Midi: the feed's own time
+  const u = { trip: { tripId: 't1', startDate: '20261214' }, stopTimeUpdate: [{ stopSequence: 1, stopId: 'gs:n:1_2', departure: { time: at('19:12:00'), delay: 360 } }, { stopSequence: 2, stopId: 'gs:n:8812005_4', scheduleRelationship: 2 }, { stopSequence: 3, stopId: 'gs:n:3_7', arrival: { time: at('19:35:00'), delay: 180 } }] };
+  const c = calls(u, tt);
+  expect(c.map((s: any) => [s.name, s.station, (s.arr - day) / 60e3, (s.dep - day) / 60e3, s.delayMin])).toEqual([['Leuven', '1', 19 * 60 + 12, 19 * 60 + 12, 6], ['Brussel-Noord', '8812005', 19 * 60 + 27, 19 * 60 + 29, 0], ['Midi', '3', 19 * 60 + 35, 19 * 60 + 35, 0]]);
+  const now = day + 19 * 3600e3, cancelled = calls({ ...u, trip: { ...u.trip, scheduleRelationship: 3 }, stopTimeUpdate: [] }, tt);
+  expect(board([c, cancelled], ['8812005'], now)).toEqual({ departures: 2, late: 0, cancelled: 1, worstMin: 0 });
+  expect(board([c], ['1'], now)).toEqual({ departures: 1, late: 1, cancelled: 0, worstMin: 6 }); expect(board([c], ['3'], now).departures).toBe(0);
+  // a train the timetable does not know keeps the calls the feed times
+  expect(calls({ ...u, trip: { tripId: 'gone', startDate: '20261214' } }, tt).map((s: any) => s.name)).toEqual(['Leuven', 'Midi']);
 });

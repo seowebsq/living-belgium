@@ -6,6 +6,10 @@ import { inBounds, type Entity } from '../../../../shared/model.ts';
  * without a key. Some eight thousand vehicles are too many to draw and say little one by one, so the map gets how
  * many stand in each block of 300 m, at the middle of where they stand. A vehicle's number is not kept, nor any
  * vehicle that is reserved or switched off. Dott asks for five minutes between readings.
+ *
+ * Dormant until SHARED_VEHICLES_PERMISSION is set: neither feed names a licence, Dott's published API terms forbid
+ * passing its data on or any commercial benefit from it, and Bolt gives access on request (read 11 December 2026).
+ * Set it only once both companies have agreed to this use.
  */
 const FEEDS = [
   { name: 'Dott', base: 'https://gbfs.api.ridedott.com/public/v2/brussels', ext: '.json' },
@@ -31,6 +35,7 @@ export function blocks(bikes: any[], scooter: (type: string) => boolean, now: nu
 
 export default defineAdapter({
   id: 'shared-vehicles',
+  requires: ['SHARED_VEHICLES_PERMISSION'],
   intervalMs: 5 * 60e3,
   staleAfterMs: 30 * 60e3,
   async poll(ctx) {

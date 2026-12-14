@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { U } from './env.ts';
 import { groundMaterial } from './ground.ts';
-import { buildingMaterial, depthMaterial } from './buildings.ts';
+import { buildingMaterial, buildingDepth, depthMaterial } from './buildings.ts';
+import { destruction, buildingCenters } from './destruction.ts';
 import { waterMaterial, shore } from './water.ts';
 import { decodeHeight, type Sections } from './codec.ts';
 import { lampMaterial, treeDepth, treeGeometry, treeMaterial, treeUniforms } from './trees.ts';
@@ -28,6 +29,7 @@ function geom(p: Int16Array, a: Uint8Array, i: Uint16Array | Uint32Array, r: num
 
 /** Streams and level-of-details the baked city. */
 export class City {
+  private destructible = typeof location !== 'undefined' && new URLSearchParams(location.search).has('godzilla');
   group = new THREE.Group();
   heightData!: Float32Array; meta!: CityMeta; version = '';
   private have: Record<string, Set<string>> = {};
@@ -74,8 +76,19 @@ export class City {
     return false;
   }
   /** Scene objects for a loaded tile, hidden until chosen. */
+  readonly inlandCells = new Set<number>();
   private build(t: Tile, d: Decoded) {
     const { head, s } = d; t.bytes = d.bytes;
+    const centres = (o: THREE.Mesh) => { if (this.destructible) { const data = buildingCenters(s.p, s.a, t.cx, t.cz); o.geometry.setAttribute('damageCenter', once(new THREE.BufferAttribute(data, 2))); t.bytes += data.byteLength; } };
+    // Keep only grid indices before the water vertices are released after upload.
+    if (s.wp) {
+      const { cell, gw, gh, gx0, gn0 } = this.meta;
+      for (let k = 0; k < s.wp.length; k += 4) {
+        const i = Math.round((t.cx + s.wp[k] / 16 - gx0) / cell);
+        const j = Math.round((-t.cz - s.wp[k + 2] / 16 - gn0) / cell);
+        if (i >= 0 && i < gw && j >= 0 && j < gh) this.inlandCells.add(j * gw + i);
+      }
+    }
     const add = (o: THREE.Mesh, order: number, cast = false) => {
       o.position.set(t.cx, 0, t.cz); o.scale.setScalar(SC); o.renderOrder = order; o.matrixAutoUpdate = false; o.updateMatrix(); o.visible = false; if (cast) { o.userData.cast = true; o.userData.depth = depthMaterial; }
       this.group.add(o); t.objs.push(o); o.updateMatrixWorld(true);
@@ -92,8 +105,8 @@ export class City {
       if (s.wp) { const o = new THREE.Mesh(geom(s.wp, s.wa, s.wi, R), this.mats.waterFar); masked(o, 'gmask'); add(o, 4); }
       if (s.op) { const o = new THREE.Mesh(geom(s.op, s.oa, s.oi, R), this.mats.farov); masked(o, 'gmask'); add(o, 1); }
     } else if (t.kind === 'b' || t.kind === 'm') {
-      const o = new THREE.Mesh(geom(s.p, s.a, s.i, R + 200), this.mats.bld); add(o, 7, true); if (t.kind === 'b') { t.info = s.info.slice(); t.names = head.names; } (t as any).bmesh = o; (t as any).dated = false; if (this.yearOn) void this.dated(t);
-    } else if (t.kind === 'l') { const o = new THREE.Mesh(geom(s.p, s.a, s.i, R), this.mats.bldFar); masked(o, 'bmask'); add(o, 7, true); (t as any).bmesh = o; (t as any).dated = false; if (this.yearOn) void this.dated(t); }
+      const o = new THREE.Mesh(geom(s.p, s.a, s.i, R + 200), this.mats.bld); centres(o); add(o, 7, true); o.userData.depth = buildingDepth; if (t.kind === 'b') { t.info = s.info.slice(); t.names = head.names; } (t as any).bmesh = o; (t as any).dated = false; if (this.yearOn) void this.dated(t);
+    } else if (t.kind === 'l') { const o = new THREE.Mesh(geom(s.p, s.a, s.i, R), this.mats.bldFar); centres(o); masked(o, 'bmask'); add(o, 7, true); o.userData.depth = buildingDepth; (t as any).bmesh = o; (t as any).dated = false; if (this.yearOn) void this.dated(t); }
     else if (t.kind === 't') {
       if (s.t) {
         const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', this.treeGeo[0].getAttribute('position')); g.setAttribute('inst', once(new THREE.InstancedBufferAttribute(s.t, 4, true))); g.instanceCount = s.t.length / 4; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 20, 0), R);
@@ -191,6 +204,20 @@ export class City {
       if ((t as any).bmesh === m) m.geometry.setAttribute('yr4', once(new THREE.BufferAttribute(a, 4, true)));
     } catch { (t as any).dated = false; }
   }
+  /** Crush whole loaded building footprints touched by an attack, including wide warehouses. */
+  crush(x: number, z: number, radius: number): number {
+    let cells = 0;
+    for (const t of this.tiles.values()) {
+      if (t.state !== 2 || !t.info || Math.hypot(t.cx - x, t.cz - z) > radius + 1500) continue;
+      const I = t.info;
+      for (let k = 0; k < I.length; k += 7) {
+        const x0 = t.cx + I[k] / 4, x1 = t.cx + I[k + 2] / 4, z0 = t.cz - I[k + 3] / 4, z1 = t.cz - I[k + 1] / 4;
+        const dx = x - THREE.MathUtils.clamp(x, x0, x1), dz = z - THREE.MathUtils.clamp(z, z0, z1);
+        if (dx * dx + dz * dz <= radius * radius) cells += destruction.hitBox(x0, z0, x1, z1);
+      }
+    }
+    return cells;
+  }
   pick(ray: THREE.Ray): { id: string; name: string; x: number; z: number; base: number; top: number; box: [number, number, number, number]; point: THREE.Vector3 } | null {
     // A few models are whole complexes or bridges, with boxes hundreds of metres wide that a ray enters long before it
     // reaches anything. One of those is only the answer when no ordinary building is hit.
@@ -199,7 +226,7 @@ export class City {
       if (!t.info || t.state !== 2 || this.frame - t.used > 5) continue;
       const hit = new THREE.Sphere(new THREE.Vector3(t.cx, 60, t.cz), 820); if (!ray.intersectsSphere(hit)) continue;
       const I = t.info; for (let k = 0; k < I.length; k += 7) {
-        const x0 = t.cx + I[k] / 4, z1 = t.cz - I[k + 1] / 4, x1 = t.cx + I[k + 2] / 4, z0 = t.cz - I[k + 3] / 4, y0 = I[k + 4] / 4, y1 = I[k + 5] / 4; const big = x1 - x0 > 250 || z0 - z1 > 250 || z1 - z0 > 250; let lo = 0, hi = big ? wt : bt;
+        const x0 = t.cx + I[k] / 4, z1 = t.cz - I[k + 1] / 4, x1 = t.cx + I[k + 2] / 4, z0 = t.cz - I[k + 3] / 4, y0 = I[k + 4] / 4, y1 = y0 + (I[k + 5] / 4 - y0) * (1 - .96 * destruction.sample((x0 + x1) / 2, (z0 + z1) / 2)); const big = x1 - x0 > 250 || z0 - z1 > 250 || z1 - z0 > 250; let lo = 0, hi = big ? wt : bt;
         let a = (x0 - o.x) / d.x, b = (x1 - o.x) / d.x; lo = Math.max(lo, Math.min(a, b)); hi = Math.min(hi, Math.max(a, b)); a = (z0 - o.z) / d.z; b = (z1 - o.z) / d.z; lo = Math.max(lo, Math.min(a, b)); hi = Math.min(hi, Math.max(a, b)); a = (y0 - o.y) / d.y; b = (y1 - o.y) / d.y; lo = Math.max(lo, Math.min(a, b)); hi = Math.min(hi, Math.max(a, b));
         if (big) { if (lo <= hi && lo < wt) { wt = lo; wide = { id: `${t.key}:${k / 7}`, name: t.names?.[I[k + 6]] ?? '', x: (x0 + x1) / 2, z: (z0 + z1) / 2, base: y0, top: y1, box: [x0, z0, x1, z1], point: o.clone().addScaledVector(d, lo) }; } continue; }
         if (lo <= hi && lo < bt) { bt = lo; best = { id: `${t.key}:${k / 7}`, name: t.names?.[I[k + 6]] ?? '', x: (x0 + x1) / 2, z: (z0 + z1) / 2, base: y0, top: y1, box: [x0, z0, x1, z1], point: o.clone().addScaledVector(d, lo) }; }

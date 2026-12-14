@@ -2,7 +2,7 @@ import { CITY } from '../../../shared/city.ts';
 import type { CityEvent, Entity, EntityKind, EventKind } from '../../../shared/model.ts';
 
 /** What can be switched on and off. Anything not listed here still exists in search and the feed. */
-export interface Layer { id: string; name: string; group: 'Moving' | 'Harbor & sky' | 'Streets' | 'City life' | 'Nature' | 'Under the city' | 'World'; on: boolean; /** a baked overlay this layer shows, see overlays.ts */ overlay?: string; kinds?: EntityKind[]; events?: EventKind[]; icon: string; color: string; /** hide glyphs beyond this metres/pixel */ far: number; note?: string; sources?: RegExp; notSources?: RegExp }
+export interface Layer { id: string; name: string; group: 'Moving' | 'Harbor & sky' | 'Streets' | 'City life' | 'Nature' | 'Under the city' | 'World'; on: boolean; /** a baked overlay this layer shows, see overlays.ts */ overlay?: string; /** Show explicitly inferred overlay connections; defaults to true. */ estimates?: boolean; kinds?: EntityKind[]; events?: EventKind[]; icon: string; color: string; /** hide glyphs beyond this metres/pixel */ far: number; note?: string; sources?: RegExp; notSources?: RegExp }
 export const LAYERS: Layer[] = [
   { id: 'rail', name: 'Subway & trolleys', group: 'Moving', on: true, kinds: ['subway', 'lightrail'], icon: 'train', color: '#c9574d', far: 99 },
   { id: 'commuter', name: 'Commuter rail & Amtrak', group: 'Moving', on: true, kinds: ['commuter', 'amtrak'], icon: 'train', color: '#80276C', far: 99 },
@@ -43,6 +43,8 @@ export const LAYERS: Layer[] = [
   { id: 'air-sensors', name: 'Weather & environment sensors', group: 'Nature', on: false, kinds: ['sensor'], events: ['water-quality', 'air-quality', 'earthquake'], icon: 'sensor', color: '#5f9a9a', far: 24, notSources: /count/ },
   { id: 'infra', name: 'Internet & radio', group: 'World', on: false, kinds: ['radio', 'satellite', 'place', 'other'], events: ['other'], icon: 'sensor', color: '#7a6fb0', far: 24, sources: /./ },
 ];
+// a city's own lists of places (city.json feeds), each a layer before the last group, so it is chosen ahead of the catch-all there
+for (const f of CITY.feeds ?? []) LAYERS.splice(LAYERS.findIndex((l) => l.group === 'World'), 0, { id: `feed-${f.id}`, name: f.name, group: 'City life', on: f.on !== false, kinds: ['place'], sources: new RegExp(`^feed-${f.id}$`), icon: f.icon ?? 'dot', color: /^#[0-9a-f]{6}$/i.test(f.color ?? '') ? f.color! : '#5f9a7a', far: 4 });
 // a city may call a layer by its own name: city.json text.layers, by layer id
 for (const l of LAYERS) { const n = CITY.text?.layers?.[l.id]; if (n) l.name = n; }
 const eMap = new Map<string, Layer[]>(), vMap = new Map<string, Layer[]>();

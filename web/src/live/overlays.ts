@@ -6,6 +6,7 @@ import { LAYERS, addLayer, type Layer } from './layers.ts';
  * Lines and dots a city may bake beside its tiles: things that have a place but are not buildings or feeds, such as an old
  * shoreline, a flood line, power lines. /city/o/meta.json lists them; each is /city/o/<id>.json, in metres east and north
  * of the city's centre: { lines: [[x, n, x, n, ...], ...], points: [x, n, ...] }. Each becomes a layer, off until asked for.
+ * Optional estimatedLines are separate inferred connections, shown green and dashed and independently hideable.
  * They are drawn over the city and show through it: most of them are under the ground or not there yet. Lines are a few
  * pixels wide whatever the distance, with a faint wider band behind, since a hairline is lost against streets and roofs.
  */
@@ -35,20 +36,24 @@ export class Overlays {
   sync() {
     for (const l of LAYERS) {
       if (!l.overlay) continue; const o = this.objs.get(l.overlay);
-      if (o && o !== 'loading') o.visible = l.on;
+      if (o && o !== 'loading') { o.visible = l.on; const estimates = o.getObjectByName('estimates'); if (estimates) estimates.visible = l.estimates !== false; }
       else if (!o && l.on) { this.objs.set(l.overlay, 'loading'); void this.build(l).then((g) => { if (g) { g.visible = l.on; this.objs.set(l.overlay!, g); this.scene.add(g); } else this.objs.delete(l.overlay!); }); }
     }
   }
 
   private async build(l: Layer): Promise<THREE.Object3D | null> {
     try {
-      const r = await fetch(this.urls.get(l.overlay!) ?? `/city/o/${l.overlay}.json?v=${this.v}`); if (!r.ok) return null; const d = (await r.json()) as { lines?: number[][]; points?: number[]; classes?: number[][][] };
+      const r = await fetch(this.urls.get(l.overlay!) ?? `/city/o/${l.overlay}.json?v=${this.v}`); if (!r.ok) return null; const d = (await r.json()) as { lines?: number[][]; points?: number[]; classes?: number[][][]; estimatedLines?: number[][] };
       const g = new THREE.Group(), col = new THREE.Color(l.color); let P: number[] = []; const at = (x: number, n: number, up: number) => { P.push(x, this.height(x, -n) + up, -n); };
       // long runs are cut every 40 m so they follow the ground instead of cutting through hills
       // lines sorted by how much they are used (the runs visitors upload): one pass each, brighter and wider the more
       (d.classes ?? []).forEach((ls, k) => { P = []; for (const s of ls) for (let i = 0; i + 3 < s.length; i += 2) { at(s[i], s[i + 1], 2.5); at(s[i + 2], s[i + 3], 2.5); } const [c, w, a] = HEAT[Math.min(k, HEAT.length - 1)]; if (P.length) { const m = new LineSegments2(new LineSegmentsGeometry().setPositions(P), new LineMaterial({ color: new THREE.Color(c), linewidth: w, transparent: true, opacity: a, depthTest: false, depthWrite: false })); m.renderOrder = 45 + k; m.frustumCulled = false; g.add(m); } }); P = [];
-      for (const s of d.lines ?? []) for (let i = 0; i + 3 < s.length; i += 2) { const k = Math.max(1, Math.ceil(Math.hypot(s[i + 2] - s[i], s[i + 3] - s[i + 1]) / 40)); for (let j = 0; j < k; j++) for (const f of [j / k, (j + 1) / k]) at(s[i] + (s[i + 2] - s[i]) * f, s[i + 1] + (s[i + 3] - s[i + 1]) * f, 2.5); }
+      const positions = (lines: number[][]) => { P = []; for (const s of lines) for (let i = 0; i + 3 < s.length; i += 2) { const k = Math.max(1, Math.ceil(Math.hypot(s[i + 2] - s[i], s[i + 3] - s[i + 1]) / 40)); for (let j = 0; j < k; j++) for (const f of [j / k, (j + 1) / k]) at(s[i] + (s[i + 2] - s[i]) * f, s[i + 1] + (s[i + 3] - s[i + 1]) * f, 2.5); } };
+      positions(d.lines ?? []);
       if (P.length) { const geo = new LineSegmentsGeometry().setPositions(P); for (const [w, a] of [[7, 0.22], [2.6, 0.96]]) { const m = new LineSegments2(geo, new LineMaterial({ color: col, linewidth: w, transparent: true, opacity: a, depthTest: false, depthWrite: false })); m.renderOrder = 45; m.frustumCulled = false; g.add(m); } }
+      // Inferred links are green and dashed so colour is never the only distinction.
+      positions(d.estimatedLines ?? []);
+      if (P.length) { const m = new LineSegments2(new LineSegmentsGeometry().setPositions(P), new LineMaterial({ color: '#7ce69b', linewidth: 3.2, dashed: true, dashSize: 40, gapSize: 25, transparent: true, opacity: 0.96, depthTest: false, depthWrite: false })); m.computeLineDistances(); m.name = 'estimates'; m.visible = l.estimates !== false; m.renderOrder = 46; m.frustumCulled = false; g.add(m); }
       const Q: number[] = []; for (let i = 0; i + 1 < (d.points?.length ?? 0); i += 2) { const x = d.points![i], n = d.points![i + 1]; Q.push(x, this.height(x, -n) + 3, -n); }
       if (Q.length) { const m = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(Q, 3)), new THREE.PointsMaterial({ color: col, size: 8, sizeAttenuation: false, transparent: true, opacity: 0.95, depthTest: false })); m.renderOrder = 45; m.frustumCulled = false; g.add(m); }
       return g;

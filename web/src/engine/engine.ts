@@ -71,9 +71,10 @@ export class Engine {
     this.sScene.children = list as any; this.sScene.matrixWorldAutoUpdate = false; this.r.setRenderTarget(rt); this.r.clear(); this.r.render(this.sScene, cam); this.sScene.children = []; for (const [o, m, v] of saved) { o.material = m; o.visible = v; }
   }
   /** The city mirrored about the waterline, for the water to reflect. Vertical flip in clip space keeps triangle winding. */
+  surgeLevel: number | null = null;
   private reflect() {
-    const on = this.post.reflOn && this.rig.pose.dist < 30000 && this.city.waterInView; U.uReflOn.value = on ? 1 : 0; if (!on || ++this.rTick % 2) return; /* every other frame: a frame of lag is invisible on moving water */
-    const cam = this.rig.cam, rc = this.rCam, h = U.uTide.value; rc.matrixAutoUpdate = false; rc.matrixWorldAutoUpdate = false;
+    const on = this.post.reflOn && this.rig.pose.dist < 30000 && (this.city.waterInView || this.surgeLevel !== null); U.uReflOn.value = on ? 1 : 0; if (!on || ++this.rTick % 2) return; /* every other frame: a frame of lag is invisible on moving water */
+    const cam = this.rig.cam, rc = this.rCam, h = this.surgeLevel ?? U.uTide.value; rc.matrixAutoUpdate = false; rc.matrixWorldAutoUpdate = false;
     rc.matrixWorld.set(1, 0, 0, 0, 0, -1, 0, 2 * h, 0, 0, 1, 0, 0, 0, 0, 1).multiply(cam.matrixWorld); rc.matrixWorldInverse.copy(rc.matrixWorld).invert();
     rc.projectionMatrix.set(1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1).multiply(cam.projectionMatrix); rc.projectionMatrixInverse.copy(rc.projectionMatrix).invert();
     const seen = new Set<THREE.Object3D>(), list = [...this.city.casters, ...this.city.lights, ...this.casters.filter((o) => o.visible)].filter((o) => !o.userData.n && !seen.has(o) && seen.add(o));

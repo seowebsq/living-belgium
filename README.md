@@ -20,6 +20,10 @@ cities to it, each in its own folder: [`cities/brussels/`](cities/brussels) and 
   overhead and the Villo bikes at their stations. Pick one and ride along.
 - **The metro under the streets.** Metros and pre-metro trams go under the ground where their tunnels are, and the ground opens
   to show them.
+- **Unbury the Senne.** The wave button reveals mapped covered sections of the present-day river, with historical maps
+  underneath for comparison, in Dutch, French and English. It does not reconstruct the historic course or measured depth.
+  Dashed green lines optionally join nearby, aligned ends (up to 600 m apart); these are straight-line estimates, not
+  verified river routes or tunnels. Larger gaps remain open. Rebuild the Brussels overlays to include `senne.json.gz`.
 - **Stops with their next departures.** Click one of the MIVB-STIB's 318 metro and tram stops for the waiting times at its
   platforms.
 - **Shared scooters and bicycles.** Dott's and Bolt's, counted by block of 300 m, as a layer to switch on.

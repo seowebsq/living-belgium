@@ -1,15 +1,29 @@
 import * as THREE from 'three';
 import { COMMON_FRAG, COMMON_VERT, U } from './env.ts';
+import { DAMAGE, DAMAGE_GLSL } from './destruction.ts';
 
-const VERT = COMMON_VERT + /* glsl */ `
+export const quake = { value: new THREE.Vector4() };
+const VERT = COMMON_VERT + DAMAGE_GLSL + /* glsl */ `
+uniform vec4 uQuake;
 attribute vec4 pos4; attribute vec4 attr; attribute vec4 yr4; uniform float uYear; varying vec3 vW; varying vec3 vP; varying float vH; varying vec4 vA; varying vec2 vL;
 // yr4 holds the year a building was built, low byte then high; a tile without it reads as zero, which always shows
-void main(){ vec4 w=modelMatrix*vec4(pos4.xyz,1.); vW=w.xyz; vP=pos4.xyz*2047.9375; vL=vP.xz; vH=pos4.w*4095.875; vA=floor(attr*255.+.5); gl_Position=projectionMatrix*viewMatrix*w;
+attribute vec2 damageCenter; varying float vDamage;
+void main(){ vec4 w=modelMatrix*vec4(pos4.xyz,1.); vDamage=damageAt(damageCenter); w.xyz=collapseBuilding(w.xyz,pos4.w*4095.875,damageCenter); vW=w.xyz; vP=pos4.xyz*2047.9375; vL=vP.xz; vH=pos4.w*4095.875; vA=floor(attr*255.+.5); gl_Position=projectionMatrix*viewMatrix*w;
+  if(uQuake.w>0.){
+    float d=distance(w.xz,uQuake.xy);
+    float t=max(0.,uQuake.z-d/1400.);
+    float envelope=smoothstep(0.,.35,t)*exp(-.49*t)*uQuake.w/(1.+d/2400.);
+    float phase=t*clamp(14.-vA.z*.055,3.,14.);
+    w.xz+=max(vH,0.)*.036*envelope*vec2(sin(phase),.62*sin(phase*1.35));
+    vW=w.xyz;
+    gl_Position=projectionMatrix*viewMatrix*w;
+  }
   if(floor(yr4.x*255.+.5)+floor(yr4.y*255.+.5)*256.>uYear) gl_Position=vec4(2.,2.,2.,1.); }`;
 
 // styles: 0 wood 1 brick 2 brownstone 3 stone 4 concrete 5 glass 6 industrial 7 civic 8 structure 9 modern
 const FRAG = COMMON_FRAG + /* glsl */ `
 varying vec3 vW; varying vec3 vP; varying float vH; varying vec4 vA; varying vec2 vL; uniform float uMode,uMaskLo;
+varying float vDamage;
 vec3 pick(vec3 a,vec3 b,vec3 c,vec3 d,float r){return r<.25?a:r<.5?b:r<.75?c:d;}
 void main(){
   REFLCLIP
@@ -76,14 +90,21 @@ void main(){
   ${'' /* aviation beacons on the tallest roofs */}
   if(H>120.&&vH>H-3.5&&up<.5) c+=vec3(1.,.05,.02)*uLamps*.22*(.35+.65*smoothstep(-.2,.8,sin(uTime*1.6+r*20.)));
   if(uXray>.01){ c=mix(c,c*.28+vec3(.012,.018,.026),uXray); }
+  c=mix(c,lit(vec3(.16,.14,.12),N,vW,.65),vDamage);
   gl_FragColor=vec4(fog(c,vW,cameraPosition),1.);
 }`;
 export function buildingMaterial(far: boolean) {
-  return new THREE.ShaderMaterial({ uniforms: { ...U, uMode: { value: far ? 2 : 0 }, uMaskLo: { value: 0 } }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide });
+  return new THREE.ShaderMaterial({ uniforms: { ...U, ...DAMAGE, uQuake: quake, uMode: { value: far ? 2 : 0 }, uMaskLo: { value: 0 } }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide });
 }
 
 /** Depth-only material used by the shadow pass for static meshes. */
 export const depthMaterial = new THREE.ShaderMaterial({
   uniforms: { uYear: U.uYear }, vertexShader: 'attribute vec4 pos4; attribute vec4 yr4; uniform float uYear; void main(){ gl_Position=projectionMatrix*modelViewMatrix*vec4(pos4.xyz,1.); if(floor(yr4.x*255.+.5)+floor(yr4.y*255.+.5)*256.>uYear) gl_Position=vec4(2.,2.,2.,1.); }', fragmentShader: 'void main(){}', side: THREE.DoubleSide, colorWrite: false,
   polygonOffset: true, polygonOffsetFactor: 1.6, polygonOffsetUnits: 2,
+});
+/** Only buildings collapse; bridge and terrain shadow meshes keep the static material. */
+export const buildingDepth = new THREE.ShaderMaterial({
+  uniforms: { uYear: U.uYear, ...DAMAGE },
+  vertexShader: DAMAGE_GLSL + 'attribute vec4 pos4; attribute vec4 yr4; attribute vec2 damageCenter; uniform float uYear; void main(){ vec3 w=(modelMatrix*vec4(pos4.xyz,1.)).xyz; w=collapseBuilding(w,pos4.w*4095.875,damageCenter); gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); if(floor(yr4.x*255.+.5)+floor(yr4.y*255.+.5)*256.>uYear) gl_Position=vec4(2.,2.,2.,1.); }',
+  fragmentShader: 'void main(){}', side: THREE.DoubleSide, colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1.6, polygonOffsetUnits: 2,
 });

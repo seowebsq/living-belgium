@@ -13,12 +13,25 @@ vec2 slope(vec2 p,float t){
   vec2 c=p*.0041+w*t*.5;        float c0=noise(c); s+=vec2(noise(c+vec2(e,0.))-c0,noise(c+vec2(0.,e))-c0)*1.4;
   return s*2.;
 }
+  #ifdef SURGE
+  uniform sampler2D uArrival;
+  uniform float uDatum;
+  uniform vec4 uBounds;
+  #endif
 void main(){
+    #ifdef SURGE
+    vec2 uvFlood=(vW.xz-uBounds.xy)/uBounds.zw;
+    if(texture(uArrival,uvFlood).r*25.5+uDatum>vW.y+.001) discard;
+    #endif
   if(uMode>1.5&&farMasked(vL,uMaskLo)) discard;
   vec3 V=normalize(cameraPosition-vW); float dist=distance(cameraPosition,vW), px=max(length(dFdx(vW)),length(dFdy(vW)));
   float calm=uInland>.5?.55:1., chop=mix(.5,1.7,uWave)*calm, fade=1./(1.+px*.09);
   vec2 sl=slope(vW.xz,uTime*.012)*chop*(.25+.75*fade)*1.7; vec3 N=normalize(vec3(-sl.x,1.,-sl.y));
+  #ifdef SURGE
+  float sd=clamp((vW.y-texture(uHeight,(vW.xz-uHeightBox.xy)/uHeightBox.zw).r)*.07,0.,1.);
+  #else
   float sd=uInland>.5?.12:texture(uShore,(vW.xz-uShoreBox.xy)/uShoreBox.zw).r;
+  #endif
 
   // body: green-grey in the shallows, deepening to a cold Atlantic blue
   vec3 wc=mix(vec3(.100,.200,.205),vec3(.040,.118,.150),smoothstep(0.,.13,sd)); wc=mix(wc,vec3(.020,.066,.104),smoothstep(.2,1.,sd));
@@ -29,7 +42,12 @@ void main(){
   // sky, then the city itself: the scene mirrored about the waterline, broken by the waves and drawn out toward the viewer
   float fr=.02+.98*pow(1.-max(dot(N,V),0.),5.); vec3 R=reflect(-V,N); R.y=abs(R.y);
   vec3 env=sky(R)*(.8+.2*sh); float k=clamp(fr*1.25+.06,0.,1.);
-  float rk=uReflOn*(1.-smoothstep(2.5,5.,abs(vW.y-uTide))); vec3 tail=vec3(0.);
+  #ifdef SURGE
+  float rk=uReflOn;
+  #else
+  float rk=uReflOn*(1.-smoothstep(2.5,5.,abs(vW.y-uTide)));
+  #endif
+  vec3 tail=vec3(0.);
   if(rk>.01){
     vec2 q=gl_FragCoord.xy/uRes; q.y=1.-q.y; float amp=(.010+.022*uWave)*calm/(1.+dist*.00022); vec2 d0=sl*amp*7.; vec4 acc=vec4(0.);
     for(int i=0;i<3;i++){ float t=float(i)*.5-.5; acc+=texture(uReflTex,q+d0*(1.+t*.8)+vec2(0.,t*amp*(1.2+abs(sl.y)*14.))); }

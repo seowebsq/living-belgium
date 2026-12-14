@@ -19,7 +19,7 @@ interface Train { id: string; label: string; number: string; to: string; stops: 
 const trains = new Map<string, Train>(); let boardAt = 0;
 /** the rails, read once (null: not baked), and the course found between two stations, by their names */
 let net: Rails | null | undefined; const legs = new Map<string, [number, number, 0 | 1][] | null>();
-function course(a: Stop, b: Stop) {
+export function course(a: Stop, b: Stop) {
   // only between stations near enough to the map to matter
   if (!inBounds(a.lat, a.lon, 0.3) || !inBounds(b.lat, b.lon, 0.3)) return null;
   if (net === undefined) net = loadRails(join(tilesDir(), 'rail/graph.json.gz')); if (!net) return null;
@@ -37,8 +37,8 @@ export function boardStats(departures: any[], now: number) {
 }
 
 /**
- * The feed for the trains that call at some stations. Another city in Belgium uses it with its own stations (Brussels
- * does): `callsMs` is how often a train's calls are asked for again, longer where many trains are followed.
+ * The feed for the trains that call at some stations. Another city in Belgium can use it with its own stations (Brussels
+ * did, before it read the NMBS's own feed): `callsMs` is how often a train's calls are asked for again, longer where many trains are followed.
  */
 export const nmbsTrains = (STATIONS: string[], CALLS_MS = 180e3) => defineAdapter({
   id: 'nmbs-trains',

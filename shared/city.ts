@@ -61,6 +61,14 @@ export interface City {
    * grass stays green.
    */
   seasons?: 'north' | 'south' | 'evergreen';
+  /**
+   * Lists of places the city brings itself, each shown as a layer of its own with no code (server/src/adapters/feeds.ts):
+   * `url` is a GeoJSON file of points (`format` "geojson") or a web page that lists its places for search engines
+   * ("jsonld"). `name` is the layer's name, `credit` whose list it is and under which terms, shown with the sources.
+   * `icon` is one of the map's glyphs ("dot" when left out), `color` its colour, `hours` how often it is read (24).
+   * `on` false leaves the layer switched off until the visitor asks for it.
+   */
+  feeds?: { id: string; name: string; url: string; format: 'geojson' | 'jsonld'; credit: string; icon?: string; color?: string; hours?: number; on?: boolean }[];
   view: { open: Pose; openPhone?: Pose };
   /** saved views offered under Places */
   places?: [string, Partial<Pose>][];
@@ -96,7 +104,7 @@ export interface City {
   /** where the code is, for the About panel */
   repo?: string;
   /** who made this city's site: shown as "by <name>" under the title and in About, linked when there is a `url` */
-  by?: { name: string; url?: string };
+  by?: { name: string; url?: string; /** a site or a body, not a person */ org?: boolean };
   /** the address this city is published at. The signup form is shown only there (and on localhost), so a copy elsewhere does not carry it. */
   home?: string;
   /**

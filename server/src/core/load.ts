@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { SourceRecord } from '../../../shared/model.ts';
-import { cityId } from '../../../shared/city.ts';
+import { CITY, cityId } from '../../../shared/city.ts';
 import type { Adapter } from './adapter.ts';
 import type { Rule } from '../intel/engine.ts';
 
@@ -55,6 +55,8 @@ export function loadRegistry(): SourceRecord[] {
     for (const r of mine) if (!seen.has(r.id)) out.push(r);
     for (const r of mine) seen.add(r.id);
   }
+  // a list of places from city.json `feeds` has no record written for it: what the file says about it stands in
+  for (const f of CITY.feeds ?? []) if (!seen.has(`feed-${f.id}`)) out.push({ id: `feed-${f.id}`, name: f.name, provider: f.credit, category: 'places', docs: null, endpoint: f.url, dataType: f.format === 'geojson' ? 'GeoJSON: points with a name' : 'A web page that lists its places for search engines (schema.org JSON-LD)', coverage: 'the places of the list that lie inside the bounds', auth: 'none', pricing: 'free', rateLimit: `read once every ${f.hours ?? 24} h`, updateFrequency: 'as its keeper changes it', observedLatency: null, license: f.credit, class: 'static', status: 'integrated', tested: null, limitations: 'Taken: name, position, street address and a link. A place without a name or a position is left out.', adapter: 'server/src/adapters/feeds.ts' });
   return out;
 }
 

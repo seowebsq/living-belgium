@@ -1,35 +1,42 @@
 import { defineAdapter, localTime } from '../../../../server/src/core/adapter.ts';
 import { inBounds, type CityEvent } from '../../../../shared/model.ts';
-import { wgs84 } from './_building.ts';
 
-const URL_ = 'https://fixmystreet.brussels/api/incidents?page=0&size=100', KEEP = 26 * 3600e3;
-/** The kinds of report that are about a public thing, by the first level of the English category, with the renderer's topic. */
-const TOPIC: Record<string, string> = { 'Public furniture': 'other', Nature: 'tree', 'Public lighting': 'light', 'Public cleanliness': 'litter', Signage: 'sign', Road: 'pothole' };
+/**
+ * What people report on Brussels's streets, from the layer Brussels Mobility publishes as open data (CC0):
+ * bm_maintenance_and_planning:fims. The site fixmystreet.brussels and its own API reserve all rights, so they are not read.
+ * The open layer is some days behind and gives a day, not an hour, and the main kind of a report by number, not its
+ * detail: so the map shows the newest reports of the last ten days by main kind, on the day they were made.
+ */
+const URL_ = 'https://data.mobility.brussels/geoserver/ows?service=WFS&version=2.0.0&request=GetFeature&outputFormat=application/json&srsName=EPSG:4326&typeNames=bm_maintenance_and_planning:fims&sortBy=createddate+D&count=300', KEEP = 10 * 86400e3;
+/** The main kinds that are about a public thing, by the layer's number (read beside the service's own names on 11 December 2026), with the renderer's topic. Abandoned vehicles (1200) are left out. */
+const KIND: Record<number, [title: string, topic: string]> = { 1001: ['Weg', 'pothole'], 1002: ['Openbare netheid', 'litter'], 1005: ['Signalisatie', 'sign'] };
+/** Main kinds seen in the layer whose name was not established: shown as a report on the public space, without guessing which. */
+const OTHER = new Set([1004, 1006, 1007]);
 const STATUS: Record<string, string> = { CREATED: 'gemeld', PROCESSING: 'in behandeling', CLOSED: 'afgehandeld' };
 
-/** Reports of the last 26 hours about public things: what kind, which street, how far along. Nothing a person wrote. */
-export function reports(list: any[], now: number): CityEvent[] {
+/** Reports of the last ten days about public things: what kind, which street, how far along. Nothing a person wrote, no house number, no photograph. */
+export function reports(features: any[], now: number): CityEvent[] {
   const out: CityEvent[] = [];
-  for (const r of list) {
-    const topic = TOPIC[String(r.category?.nameEn).split(' / ')[0]], t = localTime(String(r.creationDate).slice(0, 19)), c = r.location?.coordinates;
-    if (!topic || r.privateLocation || r.visibility !== 'ALL' || !t || now - t > KEEP || typeof c?.x !== 'number' || typeof c?.y !== 'number') continue;
-    const [lat, lon] = wgs84(c.x, c.y); if (!inBounds(lat, lon)) continue;
-    const [a, b] = String(r.category.nameNl).split(' / '), status = STATUS[r.status] ?? 'gemeld', ad = r.location.address ?? {}, fr = String(ad.streetNameFr ?? ''), nl = String(ad.streetNameNl ?? '');
+  for (const f of features) {
+    const p = f?.properties ?? {}, [lon, lat] = f?.geometry?.coordinates ?? [], head = Number(p.head_category), kind = KIND[head] ?? (OTHER.has(head) ? ['Melding over de openbare ruimte', 'other'] as const : null);
+    const day = /^\d{4}-\d\d-\d\d$/.test(String(p.createddate)) ? String(p.createddate) : '', t = day ? localTime(`${day}T12:00:00`) : undefined;
+    if (!kind || p.fims_id == null || !t || now - t > KEEP || typeof lat !== 'number' || !inBounds(lat, lon)) continue;
+    const status = STATUS[p.status] ?? 'gemeld', fr = String(p.road_fr ?? '').trim(), nl = String(p.road_nl ?? '').trim();
     out.push({
-      id: `fixmystreet:${r.id}`, kind: '311', source: 'fixmystreet', title: b ? `${a}: ${b.toLowerCase()}` : a, detail: `Gemeld via Fix My Street, ${status}`, lat, lon,
-      place: !nl || fr === nl ? fr : !fr ? nl : `${fr} - ${nl}`, t, start: t, severity: 0, basis: 'observed', expires: t + KEEP, props: { topic, status },
+      id: `fixmystreet:${p.fims_id}`, kind: '311', source: 'fixmystreet', title: kind[0], detail: `Gemeld via Fix My Street op ${day.slice(8)}/${day.slice(5, 7)}, ${status}`, lat, lon,
+      place: !nl || fr === nl ? fr : !fr ? nl : `${fr} - ${nl}`, t, start: t, severity: 0, basis: 'observed', expires: t + KEEP, props: { topic: kind[1], status },
     });
   }
   return out;
 }
 
-/** What people report on Brussels's streets: a broken bollard, a dead lamp, dumped rubbish (fixmystreet.brussels, no key). */
 export default defineAdapter({
   id: 'fixmystreet',
-  intervalMs: 10 * 60e3,
+  // the layer changes by the day
+  intervalMs: 3 * 3600e3,
   async poll(ctx) {
-    const j = await ctx.json<any>(URL_, { timeoutMs: 40e3 }), list = j?._embedded?.response;
-    if (!Array.isArray(list)) throw new Error('no reports in the answer');
-    ctx.setEvents(reports(list, Date.now()));
+    const j = await ctx.json<{ features?: any[] }>(URL_, { timeoutMs: 60e3 });
+    if (!Array.isArray(j?.features)) throw new Error('no reports in the answer');
+    ctx.setEvents(reports(j.features, Date.now()));
   },
 });

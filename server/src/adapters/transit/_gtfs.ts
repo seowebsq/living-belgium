@@ -40,8 +40,10 @@ export function vehiclePositions(buf: Buffer): { t?: number; vehicles: RtVehicle
 }
 
 /** Read selected files from a GTFS zip (central directory, stored or deflated; no zip64). */
-export function unzip(buf: Buffer, names: string[]): Record<string, string> {
-  const out: Record<string, string> = {};
+export const unzip = (buf: Buffer, names: string[]): Record<string, string> => Object.fromEntries(Object.entries(unzipRaw(buf, names)).map(([k, v]) => [k, v.toString('utf8')]));
+/** The same, as bytes, for a file too large to hold as text. `max` is the most a file may unpack to. */
+export function unzipRaw(buf: Buffer, names: string[], max = 50e6): Record<string, Buffer> {
+  const out: Record<string, Buffer> = {};
   let e = buf.length - 22; while (e >= 0 && buf.readUInt32LE(e) !== 0x06054b50) e--;
   if (e < 0) throw new Error('not a zip file');
   let p = buf.readUInt32LE(e + 16); const n = buf.readUInt16LE(e + 10);
@@ -50,7 +52,7 @@ export function unzip(buf: Buffer, names: string[]): Record<string, string> {
     const name = buf.toString('utf8', p + 46, p + 46 + nl);
     if (names.includes(name)) {
       const data = off + 30 + buf.readUInt16LE(off + 26) + buf.readUInt16LE(off + 28), body = buf.subarray(data, data + size);
-      out[name] = (method === 8 ? inflateRawSync(body, { maxOutputLength: 50e6 }) : body).toString('utf8');
+      out[name] = method === 8 ? inflateRawSync(body, { maxOutputLength: max }) : body;
     }
     p += 46 + nl + xl + cl;
   }

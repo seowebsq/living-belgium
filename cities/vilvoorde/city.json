@@ -10,6 +10,9 @@
   "tz": "Europe/Brussels",
   "locale": "nl-BE",
   "units": "metric",
+  "feeds": [
+    { "id": "speeltuinen", "name": "Speeltuinen", "url": "https://speelplekken.be/speeltuin/vilvoorde/", "format": "jsonld", "credit": "speelplekken.be, met gegevens van © OpenStreetMap-bijdragers (ODbL)", "icon": "ball", "color": "#e0983c" }
+  ],
   "runs": true,
   "hideEmptyLayers": true,
   "center": { "lat": 50.9281, "lon": 4.4294 },
@@ -201,6 +204,7 @@
       "City activity": "Activiteit in de stad",
       "Data sources": "Gegevensbronnen",
       "by ": "door ",
+      "It needs JavaScript to run.": "Hiervoor is JavaScript nodig.",
       "Close": "Sluiten",
       "Underground view": "Ondergronds beeld",
       "Surface view": "Bovengronds beeld",
@@ -291,6 +295,7 @@
       "Heading": "Koers",
       "Callsign": "Roepnaam",
       "End simulation": "Simulatie stoppen",
+      "Address": "Adres",
       "Cancel": "Annuleren",
       "Click the map where the explosion starts.": "Klik op de kaart waar de explosie begint.",
       "Simulated explosion": "Gesimuleerde explosie",

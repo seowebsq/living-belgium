@@ -1,6 +1,7 @@
 """What lies under Brussels, baked as switchable layers beside the tiles.
   overlays.py <G> <OUT>     reads <G>/osm/region.osm.pbf, writes <OUT>/o/meta.json and <OUT>/o/<id>.json.gz
-The engine draws whatever is listed (web/src/live/overlays.ts). Everything here is from OpenStreetMap (© OpenStreetMap
+The Senne payload also includes explicitly estimated straight-line gap connections, kept separate from mapped lines.
+The engine draws whatever is listed (web/src/live/overlays.ts). Mapped geometry is from OpenStreetMap (© OpenStreetMap
 contributors, ODbL), so each layer is as complete as its mappers made it and no more:
   rivers       rivers and streams where they run under the ground: the Zenne under the centre, the Maalbeek, the Woluwe
   walls        what still stands of the city walls
@@ -11,6 +12,7 @@ contributors, ODbL), so each layer is as complete as its mappers made it and no 
   pipelines    pipelines for gas and fuel
 Names are Dutch, the city's first language; their French and English are in city.json."""
 import gzip, hashlib, json, os, sys, time, osmium
+from senne import is_senne, estimate_gaps
 import numpy as np, shapely
 from geo import fwd, X0, N0, X1, N1
 
@@ -38,10 +40,14 @@ for o in osmium.FileProcessor(f'{G}/osm/region.osm.pbf').with_locations().with_f
     a = np.array(pts, 'f8'); g = shapely.linestrings(np.column_stack(fwd(a[:, 0], a[:, 1])))
     if not g.intersects(AREA): continue
     g = g.simplify(1.5)
-    if g.length >= 8: found.setdefault(k, []).append([round(float(v), 1) for v in np.asarray(g.coords).ravel()])
+    if g.length >= 8:
+        line = [round(float(v), 1) for v in np.asarray(g.coords).ravel()]
+        found.setdefault(k, []).append(line)
+        if k == 'rivers' and is_senne(o.tags): found.setdefault('senne', []).append(line)
 
 # id, name, colour: in the order they are listed in the panel
 LAYERS = [
+    ('senne', 'Senne / Zenne', '#5cc8ff'),
     ('rivers', 'Rivieren en beken onder de grond', '#5cc8ff'), ('walls', 'Resten van de stadsmuren', '#fff0c2'), ('roadtunnels', 'Wegtunnels', '#ff7f6e'),
     ('railtunnels', 'Spoortunnels', '#c9a0ff'), ('metro', 'Metro en tram onder de grond', '#ff9f43'), ('power', 'Hoogspanningslijnen', '#ffe066'), ('pipelines', 'Pijpleidingen voor gas en brandstof', '#9be37a'),
 ]
@@ -49,7 +55,11 @@ out = []
 for id, name, color in LAYERS:
     ln = found.get(id)
     if not ln: print('skipped, empty:', id); continue
-    body = gzip.compress(json.dumps({'lines': ln, 'points': []}, separators=(',', ':')).encode(), 9, mtime=0); open(f'{OUT}/o/{id}.json.gz', 'wb').write(body)
+    data = {'lines': ln, 'points': []}
+    if id == 'senne':
+        data['estimatedLines'] = estimate_gaps(ln)
+        print('senne:', len(data['estimatedLines']), 'estimated gap connections (not mapped river geometry)')
+    body = gzip.compress(json.dumps(data, separators=(',', ':')).encode(), 9, mtime=0); open(f'{OUT}/o/{id}.json.gz', 'wb').write(body)
     out.append(dict(id=id, name=name, color=color, note='')); print(id, len(ln), 'lines,', round(sum(shapely.linestrings(np.array(l).reshape(-1, 2)).length for l in ln) / 1000, 1), 'km,', len(body) >> 10, 'kB')
 H = hashlib.sha256()
 for l in out: H.update(open(f"{OUT}/o/{l['id']}.json.gz", 'rb').read())

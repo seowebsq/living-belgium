@@ -27,26 +27,27 @@
  {
   "id": "nmbs-trains",
   "name": "NMBS trains through Brussels",
-  "provider": "iRail, from NMBS/SNCB data",
+  "provider": "NMBS/SNCB, through the Belgian Mobility Open Data Portal",
   "category": "transit",
-  "docs": "https://docs.irail.be/",
-  "endpoint": "https://api.irail.be/v1/liveboard/ and /vehicle/",
-  "dataType": "JSON: a station's arrivals and departures, and a train's calls with its delay",
-  "coverage": "Trains that call at Brussel-Noord or Brussel-Zuid",
-  "auth": "none",
+  "docs": "https://data.belgianmobility.io/en/data.html?agency=nmbssncb",
+  "endpoint": "https://api-management-opendata-production.azure-api.net/api/gtfs/feed/nmbssncb/rt/trip-update and /static",
+  "dataType": "GTFS-realtime trip updates as JSON: for every train running in the country, the times now expected at its calls; and the GTFS timetable",
+  "coverage": "Every NMBS train running; those inside the bounds are shown",
+  "auth": "the key the MIVB's vehicles use, in the header bmc-partner-key",
   "pricing": "free",
-  "rateLimit": "iRail asks for at most 3 requests a second; this makes 4 every two minutes and at most 4 more every 15 s",
-  "updateFrequency": "delays as NMBS reports them, about once a minute",
-  "observedLatency": null,
-  "license": "iRail is a volunteer project and its API is free to use; the timetable and delays are NMBS/SNCB's. Their terms were not read here: read them before going public",
+  "rateLimit": "Standard tier: 12,000 requests a day for the key. This makes about 2,900 a day beside the MIVB's 4,300, and one download of 8 MB",
+  "updateFrequency": "30 s",
+  "observedLatency": "0.2 s",
+  "license": "Not read for this record: read the portal's terms for the NMBS/SNCB feeds before going public",
   "class": "near-real-time",
   "status": "integrated",
   "tested": {
-   "at": "2026-12-08",
-   "result": "HTTP 200: 9 departures at Vilvoorde, and the 25 calls of S5 3392 with coordinates, times and delays (tested for Vilvoorde; for Brussels, see the pull request)"
+   "at": "2026-12-14",
+   "result": "With a Standard key: HTTP 200 in 0.2 s, 347 trains in the feed, 230 of them running and 31 placed inside the bounds, with kind, number and destination from the timetable"
   },
-  "limitations": "NMBS publishes no positions: a train is placed on the straight line between two calls by the time, so it is an estimate and can cut corners the rails do not. Trains that pass without calling at either station are missing.",
-  "adapter": "cities/brussels/adapters/transit/nmbs.ts"
+  "limitations": "NMBS publishes no positions: a train is placed between two calls by the time, along the rails where the bake knows them, so it is an estimate. For most calls the feed gives no time of its own and the timetable's is used, as late as the train left the call before. A train first named by the feed can take five minutes to appear.",
+  "adapter": "cities/brussels/adapters/transit/nmbs.ts",
+  "activation": "The key of the MIVB's vehicles, in BMC_KEY."
  },
  {
   "id": "waterinfo-levels",
@@ -243,25 +244,25 @@
  {
   "id": "fixmystreet",
   "name": "Reports on the street (Fix My Street)",
-  "provider": "Brussels-Capital Region (Fix My Street Brussels)",
+  "provider": "Brussels Mobility open data (the Region's Fix My Street reports)",
   "category": "civic",
-  "docs": "https://fixmystreet.brussels/",
-  "endpoint": "https://fixmystreet.brussels/api/incidents?page=0&size=100",
-  "dataType": "JSON (HAL): the newest reports, with category, status, street and a point in Lambert 72",
+  "docs": "https://data.mobility.brussels/fr/info/a609a408-4ff1-47df-a0de-d4906bb89469/",
+  "endpoint": "https://data.mobility.brussels/geoserver/ows (WFS, layer bm_maintenance_and_planning:fims)",
+  "dataType": "GeoJSON over WFS: each report with its day, main kind by number, status, street and a point",
   "coverage": "Brussels-Capital Region",
   "auth": "none",
   "pricing": "free",
-  "rateLimit": "none published; one page of 100 every 10 minutes",
-  "updateFrequency": "minutes",
-  "observedLatency": "1.0 s; the newest report was 59 minutes old",
-  "license": "Not read for this record: read it before going public",
-  "class": "live",
+  "rateLimit": "none published; the newest 300 every 3 hours",
+  "updateFrequency": "by the day, some days behind",
+  "observedLatency": "the newest report was 5 days old on 11 December 2026",
+  "license": "CC0 1.0, as the dataset's page on data.mobility.brussels states (read 11 December 2026). The site fixmystreet.brussels and its own API reserve all rights and are not read.",
+  "class": "near-real-time",
   "status": "integrated",
   "tested": {
-   "at": "2026-12-09",
-   "result": "curl: HTTP 200, 235,722 bytes, 100 reports going back to 2026-12-07 09:18, all visible to all and none on a private place; 3 were abandoned vehicles. npm run probe: ok in 1,005 ms, 61 events of kind 311 within the last 26 hours; the newest 3,566 s old. Every title was a category of public thing; no house number in any place"
+   "at": "2026-12-11",
+   "result": "curl: HTTP 200, 636,487 reports in the layer; the newest 400 ran from 4 to 6 December 2026. Fields: day made, closed and updated, kind and main kind by number, street in French and Dutch, status. No names for the kinds in the layer."
   },
-  "limitations": "Only reports about public furniture, greenery, lighting, cleanliness, signs and the road, of the last 26 hours, and at most the newest 100. Taken: kind, status, street and time. Left out: house numbers, descriptions, photographs, who reported it, who handles it, abandoned vehicles, and anything on a private place. Titles are the service's Dutch.",
+  "limitations": "The newest 300 reports of the last ten days, by main kind only: road, cleanliness and signs by name, three further main kinds as a report on the public space, abandoned vehicles left out. A day, not an hour. Taken: main kind, status, street and day. Left out: house numbers, comments, photographs, who handles it.",
   "adapter": "cities/brussels/adapters/civic/fixmystreet.ts"
  },
  {
@@ -372,21 +373,21 @@
   "endpoint": "https://gbfs.api.ridedott.com/public/v2/brussels/free_bike_status.json and https://mds.bolt.eu/gbfs/2/336/free_bike_status",
   "dataType": "GBFS 2.3 (JSON): every free vehicle with its place, type and range",
   "coverage": "the Brussels Region, where the companies operate",
-  "auth": "none",
+  "auth": "none on the feeds; dormant here until SHARED_VEHICLES_PERMISSION is set",
   "pricing": "free",
   "rateLimit": "not stated; Dott gives a ttl of 300 s, Bolt 60 s. Read every five minutes, 4 MB in all",
   "updateFrequency": "5 min",
   "observedLatency": "0.3 s",
-  "license": "not read: neither feed names a licence or terms in its system_information",
+  "license": "No licence in either feed. Dott's published API terms (ridedott.com/api-license) forbid passing its data on and any commercial benefit from it; Bolt gives access on request (read 11 December 2026). Not shown until both have agreed.",
   "class": "live",
-  "status": "integrated",
+  "status": "restricted",
   "tested": {
    "at": "2026-12-09",
    "result": "HTTP 200 from both. Dott 2,338 vehicles (1,942 bicycles, 396 scooters); Bolt 5,690, of which some 460 switched off. 1,051 blocks of 300 m with at least one vehicle."
   },
   "limitations": "Counted by block of 300 m, not drawn one by one; a vehicle's number is not kept. Vehicles in use are not in the feeds, so a block empties when its vehicles are ridden away. Other companies in Brussels (Lime, Voi, Tier) are not included. The layer is off until switched on.",
   "adapter": "cities/brussels/adapters/roads/shared.ts",
-  "activation": "none"
+  "activation": "SHARED_VEHICLES_PERMISSION=1, only once Dott and Bolt have agreed to this use"
  },
  {
   "id": "weather-now",

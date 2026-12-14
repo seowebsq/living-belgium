@@ -19,6 +19,7 @@ import { Runner } from './core/runtime.ts';
 import { Store } from './core/store.ts';
 import { userAgent } from './core/http.ts';
 import { Intelligence } from './intel/engine.ts';
+import { RushBoard } from './rush-board.ts';
 import { MAX_BODY, Runs } from './runs.ts';
 
 loadEnv(); installLog(); startWatchdog();
@@ -32,6 +33,7 @@ let db: Db | null = null;
 try { db = new Db(join(DATA, 'living.db')); } catch (e) { console.error('history disabled:', e); }
 // History belongs to one place. A data folder first filled by another city is refused, not mixed in.
 { const was = db?.kvGet('city'); if (was && was !== CITY.id) { console.error(`${DATA} holds the history of "${was}", and this is "${CITY.id}". Set DATA_DIR to another folder, or remove this one.`); process.exit(1); } if (db && !was) db.kvSet('city', CITY.id); }
+const board = db ? new RushBoard(db.db, CITY.id) : null;
 const runs = CITY.runs && db ? new Runs(db.db) : null;
 const registry = loadRegistry();
 const skip = (process.env.DISABLE_ADAPTERS ?? '').split(',').filter(Boolean).map((s) => new RegExp(s.trim()));
@@ -138,6 +140,17 @@ async function api(req: IncomingMessage, res: ServerResponse, u: URL) {
   const key = clientKey(req, TRUST), P = u.pathname, cls = P === '/api/stream' ? 'stream' : P.startsWith('/api/history/') || P === '/api/snapshot' ? 'history' : P === '/api/predictions' || P === '/api/img' || P === '/api/building' ? 'lookup' : 'api';
   if (P !== '/api/health' && !allow(key, cls)) return tooMany(res);
   switch (u.pathname) {
+    case '/api/rush': {
+      if (!board) return send(req, res, { error: 'offline' }, 503);
+      if (req.method !== 'POST') return send(req, res, board.top());
+      if (!limiter.take('rush:' + key, 1 / 30, 4)) return tooMany(res, 30);
+      if (req.headers['content-type'] !== 'application/json') return send(req, res, {}, 415);
+      let body: unknown;
+      try { body = JSON.parse((await readBody(req, 16384)).toString('utf8')); }
+      catch { return send(req, res, {}, 400); }
+      const result = board.submit(body);
+      return result ? send(req, res, result) : send(req, res, {}, 400);
+    }
     case '/api/stream': if (streams.open(req, res, key) === 'full') tooMany(res, 30); return;
     case '/api/snapshot': { const raw = streams.snapshot().raw; return body(res, await cachedBody('snap', 2000, () => gz(raw, { level: 4 })), 'no-store'); }
     case '/api/health': {
@@ -315,7 +328,7 @@ function allowedImage(url: string) {
 const server = createServer({ keepAliveTimeout: 65000, headersTimeout: 15000, requestTimeout: 20000, maxHeaderSize: 16384 }, (req, res) => {
   tally.req++; let u: URL; try { u = new URL(req.url ?? '/', 'http://x'); } catch { res.writeHead(400).end(); return; }
   // the one thing a visitor may send or take back is a run, where the city allows it
-  if (req.method !== 'GET' && req.method !== 'HEAD' && !(runs && u.pathname === '/api/runs' && (req.method === 'POST' || req.method === 'DELETE'))) { res.writeHead(405).end(); return; }
+  if (req.method !== 'GET' && req.method !== 'HEAD' && !(u.pathname === '/api/rush' && req.method === 'POST') && !(runs && u.pathname === '/api/runs' && (req.method === 'POST' || req.method === 'DELETE'))) { res.writeHead(405).end(); return; }
   const fail = (e: unknown) => { if (e instanceof Busy) return res.headersSent ? void res.destroy() : tooMany(res, 5); tally.err++; console.error(u.pathname, e); if (!res.headersSent) send(req, res, { error: 'internal' }, 500); else res.destroy(); };
   if (u.pathname.startsWith('/api/')) api(req, res, u).catch(fail); else try { file(req, res, u); } catch (e) { fail(e); }
 });
