@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { U } from './env.ts';
 import { groundMaterial } from './ground.ts';
-import { buildingMaterial, buildingDepth, depthMaterial } from './buildings.ts';
+import { buildingMaterial, buildingDepth, depthMaterial, NO_ROOF } from './buildings.ts';
 import { destruction, buildingCenters } from './destruction.ts';
 import { waterMaterial, shore } from './water.ts';
 import { decodeHeight, type Sections } from './codec.ts';
@@ -41,6 +41,23 @@ export class City {
   casters: THREE.Object3D[] = []; /** street lamps, for the water to reflect */ lights: THREE.Object3D[] = [];
   /** bytes of decoded tiles kept on the GPU */
   budget = 260e6;
+  /** A tile's roofs as photographed from the air, `px` pixels a side, or null where there is no photograph (live/roofphotos.ts
+   *  sets it for a city that lists air photographs). Left unset, roofs stay as the shader draws them. */
+  roofPhoto: ((tx: number, ty: number, px: number) => Promise<THREE.Texture | null>) | null = null;
+  /** The visitor's switch (Layers, Roof photos): off, roofs are drawn and the photographs held are let go as they age. */
+  showRoofs = true;
+  private roofs = new Map<string, { tex: THREE.Texture | null; px: number; used: number; busy: boolean }>(); private roofBusy = 0; private roofNext: { k: string; tx: number; ty: number; px: number; d: number } | null = null;
+  /** Note a shown building tile `d` metres off: nearer than 800 m it wants 2048 px (half a metre a pixel), then 1024, 512 and 256. The
+   *  nearest tile that has less than it wants is fetched next, a step at a time (256, 1024, 2048), so something shows soon. */
+  private roofWant(tx: number, ty: number, d: number) {
+    const k = `${tx}_${ty}`, want = d < 800 ? 2048 : d < 2200 ? 1024 : d < 5500 ? 512 : 256; let r = this.roofs.get(k); if (!r) this.roofs.set(k, (r = { tex: null, px: 0, used: 0, busy: false }));
+    r.used = this.frame; if (!r.busy && r.px < want && (!this.roofNext || d < this.roofNext.d)) this.roofNext = { k, tx, ty, px: Math.min(want, r.px ? r.px * 4 : 256), d };
+  }
+  private roofPump() {
+    const n = this.roofNext, r = n && this.roofs.get(n.k); this.roofNext = null; if (!n || !r || this.roofBusy >= 2 || !this.roofPhoto) return; r.busy = true; this.roofBusy++;
+    // ponytail: a tile once seen close keeps its large picture while it stays in view; give it back a smaller one if memory is short
+    this.roofPhoto(n.tx, n.ty, n.px).then((t) => { if (this.roofs.get(n.k) !== r) { t?.dispose(); return; } if (t) { r.tex?.dispose(); r.tex = t; r.px = n.px; } else r.px = 1e9; /* none here: not asked again */ }, () => { r.px = 1e9; }).finally(() => { r.busy = false; this.roofBusy--; });
+  }
 
   private workers: Worker[] = []; private jobs = new Map<number, { ok: (d: Decoded) => void; no: (e: unknown) => void }>(); private jid = 0;
   private decode(url: string): Promise<Decoded> {
@@ -105,7 +122,9 @@ export class City {
       if (s.wp) { const o = new THREE.Mesh(geom(s.wp, s.wa, s.wi, R), this.mats.waterFar); masked(o, 'gmask'); add(o, 4); }
       if (s.op) { const o = new THREE.Mesh(geom(s.op, s.oa, s.oi, R), this.mats.farov); masked(o, 'gmask'); add(o, 1); }
     } else if (t.kind === 'b' || t.kind === 'm') {
-      const o = new THREE.Mesh(geom(s.p, s.a, s.i, R + 200), this.mats.bld); centres(o); add(o, 7, true); o.userData.depth = buildingDepth; if (t.kind === 'b') { t.info = s.info.slice(); t.names = head.names; } (t as any).bmesh = o; (t as any).dated = false; if (this.yearOn) void this.dated(t);
+      const o = new THREE.Mesh(geom(s.p, s.a, s.i, R + 200), this.mats.bld); centres(o); add(o, 7, true);
+      const rk = `${t.tx}_${t.ty}`; o.onBeforeRender = (_r, _s, _c, _g, mat: any) => { const u = mat.uniforms?.uRoof; if (!u) return; const tex = this.roofs.get(rk)?.tex; u.value = tex ?? NO_ROOF; mat.uniforms.uRoofOn.value = tex && this.showRoofs ? 1 : 0; mat.uniformsNeedUpdate = true; };
+      o.userData.depth = buildingDepth; if (t.kind === 'b') { t.info = s.info.slice(); t.names = head.names; } (t as any).bmesh = o; (t as any).dated = false; if (this.yearOn) void this.dated(t);
     } else if (t.kind === 'l') { const o = new THREE.Mesh(geom(s.p, s.a, s.i, R), this.mats.bldFar); centres(o); masked(o, 'bmask'); add(o, 7, true); o.userData.depth = buildingDepth; (t as any).bmesh = o; (t as any).dated = false; if (this.yearOn) void this.dated(t); }
     else if (t.kind === 't') {
       if (s.t) {
@@ -160,7 +179,7 @@ export class City {
       if (d < NEAR_G) { const g = this.get('g', tx, ty); if (g) { this.want(g, pri); if (g.state === 2) { if (vis) { this.show(g, true); if ((g as any).wet) water = true; } gmask.set(pk, (gmask.get(pk) ?? 0) + bit); } else if (vis) miss++; } }
       const full = d < FULL, b = full ? this.get('b', tx, ty) : null, m = this.get('m', tx, ty); this.want(b, pri + 50); let shown: Tile | null = null;
       if (b && b.state === 2) shown = b; else { this.want(m, pri + 20); if (m && m.state === 2) shown = m; else if (full === false) { const b2 = this.tiles.get(`b${tx}_${ty}`); if (b2?.state === 2) shown = b2; } if (vis && (full ? b : m && !shown)) miss++; }
-      if (shown) { shown.used = this.frame; bmask.set(pk, (bmask.get(pk) ?? 0) + bit); for (const o of shown.objs) { o.visible = vis; this.casters.push(o); } }
+      if (shown) { shown.used = this.frame; bmask.set(pk, (bmask.get(pk) ?? 0) + bit); for (const o of shown.objs) { o.visible = vis; this.casters.push(o); } if (vis && this.roofPhoto && this.showRoofs) this.roofWant(tx, ty, d); }
       const gt = this.tiles.get(`g${tx}_${ty}`); if (gt?.state === 2 && d < NEAR_G) for (const o of gt.objs) if (o.userData.cast) this.casters.push(o);
       if (d < TREE && this.showTrees) { const t = this.get('t', tx, ty); this.want(t, pri + 400); if (t?.state === 2) for (const o of t.objs) { if (o.userData.lamp) { o.visible = vis && U.uLamps.value > 0.02; if (U.uLamps.value > 0.02) this.lights.push(o); } else { o.visible = vis; const g = (o as THREE.Mesh).geometry as THREE.InstancedBufferGeometry, src = this.treeGeo[d < TREE1 ? 0 : 1].getAttribute('position'); if (g.getAttribute('position') !== src) g.setAttribute('position', src); const k = Math.min(1, Math.max(0.22, 1.25 - d / TREE)); g.instanceCount = Math.round(o.userData.n * k * (0.4 + 0.6 * Math.min(1, q))); if (d < TREE * 0.6) this.casters.push(o); } } }
     }
@@ -174,11 +193,12 @@ export class City {
     if (this.loadedOnce && q >= 0.7 && this.queue.length === 0 && this.inflight < 3) for (const kind of ['f', 'l'] as const) { let n = 0; for (const k of this.have[kind]) { const [tx, ty] = k.split('_').map(Number), t = this.get(kind, tx, ty)!; if (t.state === 0 && n++ < 2) this.want(t, 9e5); else if (t.state !== 0) t.used = this.frame; } }
     this.waterInView = water || this.seaInView(cam);
     this.pending = miss + this.ready.length; if (!this.loadedOnce && miss === 0 && this.frame > 5) this.loadedOnce = true;
-    this.pump(); if (this.frame % 120 === 0) this.evict();
+    this.pump(); this.roofPump(); if (this.frame % 120 === 0) this.evict();
     this.sea.position.set(0, U.uTide.value, 0);
     treeUniforms.uKeep.value = 1;
   }
   private evict() {
+    for (const [k, r] of this.roofs) if (!r.busy && this.frame - r.used > 600) { r.tex?.dispose(); this.roofs.delete(k); }
     const list = [...this.tiles.values()].filter((t) => t.state === 2 && t.kind !== 'f' && t.kind !== 'l').sort((a, b) => a.used - b.used); let bytes = list.reduce((s, t) => s + t.bytes, 0); const cap = this.budget * Math.min(1, this.quality);
     for (const t of list) { if (bytes < cap || this.frame - t.used < 240) break; bytes -= t.bytes; for (const o of t.objs) { this.group.remove(o); (o as THREE.Mesh).geometry.dispose(); } t.objs = []; t.state = 0; t.info = undefined; }
   }

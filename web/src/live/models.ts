@@ -22,6 +22,13 @@ class B {
       this.quad(P(rings[i], j), P(rings[i + 1], j), P(rings[i + 1], j + 1), P(rings[i], j + 1), [k.r, k.g, k.b], typeof o.tint === 'function' ? o.tint(i, j) : (o.tint ?? 0), o.glow?.(i, j) ?? 0);
     } return this;
   }
+  /** wheel on an X axle: an n-gon tyre, capped on both faces */
+  wheel(x: number, y: number, z: number, r: number, w: number, hex = '#17181a', n = 12) {
+    const k = new THREE.Color(hex), c = [k.r, k.g, k.b], P = (i: number, s: number) => { const a = (i / n) * Math.PI * 2; return [x + (s * w) / 2, y + Math.cos(a) * r, z + Math.sin(a) * r]; };
+    for (let i = 0; i < n; i++) { this.quad(P(i, -1), P(i + 1, -1), P(i + 1, 1), P(i, 1), c); this.tri([x + w / 2, y, z], P(i, 1), P(i + 1, 1), c, 0, 0); this.tri([x - w / 2, y, z], P(i + 1, -1), P(i, -1), c, 0, 0); } return this;
+  }
+  /** append another builder's triangles, moved along Z */
+  add(o: B, dz: number) { for (let i = 0; i < o.p.length; i += 3) this.p.push(o.p[i], o.p[i + 1], o.p[i + 2] + dz); for (const k of ['n', 'c', 'g'] as const) for (const v of o[k]) this[k].push(v); return this; }
   flat(pts: number[][], th: number, hex: string, tint = 0) { const k = new THREE.Color(hex), c = [k.r, k.g, k.b]; for (let i = 1; i < pts.length - 1; i++) { this.tri(pts[0], pts[i + 1], pts[i], c, tint, 0); const D = (q: number[]) => [q[0], q[1] - th, q[2]]; this.tri(D(pts[0]), D(pts[i]), D(pts[i + 1]), c, tint, 0); } return this; }
   fin(pts: number[][], hex: string, tint = 0) { const k = new THREE.Color(hex), c = [k.r, k.g, k.b]; for (let i = 1; i < pts.length - 1; i++) { this.tri(pts[0], pts[i], pts[i + 1], c, tint, 0); this.tri(pts[0], pts[i + 1], pts[i], c, tint, 0); } return this; }
   build() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('col', new THREE.Float32BufferAttribute(this.c, 4)); g.setAttribute('glow', new THREE.Float32BufferAttribute(this.g, 1)); g.computeBoundingBox(); return g; }
@@ -33,10 +40,35 @@ function railcar(l: number, w: number, h: number, body: string, band: 'full' | '
   b.box(0, h * 0.46, -l / 2 - 0.04, w * 0.8, h * 0.3, 0.1, glass); b.box(-w * 0.3, 1.2, -l / 2 - 0.06, 0.4, 0.3, 0.14, '#fff', { glow: 2 }).box(w * 0.3, 1.2, -l / 2 - 0.06, 0.4, 0.3, 0.14, '#fff', { glow: 2 }); b.box(-w * 0.3, 1.2, l / 2 + 0.06, 0.4, 0.3, 0.14, '#a00', { glow: 3 }).box(w * 0.3, 1.2, l / 2 + 0.06, 0.4, 0.3, 0.14, '#a00', { glow: 3 });
   for (const z of [-0.28, 0, 0.28]) b.box(0, h + 0.12, z * l, w * 0.5, 0.28, l * 0.12, '#73777a'); return b;
 }
-function bus(l: number, artic: boolean, tint: number) {
+/** One of the three segments of the close-range tram (0 front, 1 middle, 2 rear), centred on its own origin so that
+ *  `Fleet.consist` can lay each along the track and the tram bends. The same outline as the `trolley` railcar. */
+const TRAM_SEG = 7;
+function tramSeg(j: number, sl = TRAM_SEG, w = 2.65, h = 3.6, body = '#ffffff', roof = '#dfe0dc') {
+  const b = new B(), tint = 0.85, e = j - 1, L = sl - (e ? 0.25 : 0.5), zc = e * 0.125;
+  b.box(0, 0.3, zc, w * 0.8, 0.8, L * 0.94, dark).box(0, 1, zc, w, h - 1.25, L, body, { tint }).box(0, h - 0.25, zc, w, 0.45, L, roof, { tx: 0.45, tz: 0.2 }).box(0, h * 0.5, zc, w + 0.06, h * 0.24, L * 0.95, glass, { glow: 1 }).box(0, h + 0.12, e ? zc : -1.6, w * 0.5, 0.28, 2.5, '#73777a');
+  for (const a of [-0.9, 0.9]) for (const s of [-1, 1]) b.wheel(s * (w * 0.4 + 0.03), 0.34, a, 0.34, 0.16).wheel(s * (w * 0.4 + 0.03), 0.34, a, 0.18, 0.18, '#9a9ea2', 8);
+  for (let p = -sl / 2 + 1.1; p < sl / 2 - 0.6; p += 1.5) b.box(0, h * 0.5, p, w + 0.08, h * 0.24, 0.1, body, { tint });
+  b.box(0, 1.05, 0, w + 0.1, h - 1.75, 1.3, glass, { glow: 1 }).box(0, 1.05, 0, w + 0.12, h - 1.75, 0.06, dark);
+  if (!e) { // gangways, narrower than the body so the neighbours hide them in a curve, and the pantograph
+    for (const s of [-1, 1]) b.box(0, 0.75, (s * sl) / 2, w - 0.15, h - 0.95, 0.9, '#2e3033');
+    b.box(0, h + 0.2, 0.4, 1, 0.12, 1.6, dark).box(0, h + 0.3, 0.8, 0.5, 0.6, 0.08, dark, { dz: -0.9 }).box(0, h + 0.9, -0.1, 0.5, 0.6, 0.08, dark, { dz: 0.9 }).box(0, h + 1.5, 0.8, 1.6, 0.06, 0.3, dark);
+  } else { const z = (e * sl) / 2; b.box(0, 1.6, z + e * 0.05, w * 0.86, h - 2.3, 0.1, glass).box(0, 0.35, z + e * 0.1, w * 0.7, 0.45, 0.2, dark); for (const s of [-1, 1]) b.box(s * w * 0.3, 1.2, z + e * 0.06, 0.4, 0.3, 0.14, e < 0 ? '#fff' : '#a00', { glow: e < 0 ? 2 : 3 }); if (e < 0) b.box(0, 2.95, z - 0.06, w * 0.5, 0.3, 0.1, '#f5a623', { glow: 1 }); }
+  return b;
+}
+function bus(l: number, artic: boolean, tint: number, near = false) {
   const b = new B(), seg = artic ? [[-l * 0.21, l * 0.56], [l * 0.295, l * 0.39]] : [[0, l]]; if (artic) b.box(0, 0.6, l * 0.085, 2.3, 2.4, 1.2, '#333');
-  for (const [z, L] of seg) { b.box(0, 0.25, z, 2.45, 0.75, L * 0.98, dark); b.box(0, 0.7, z, 2.55, 2.25, L, white, { tint: 0 }); b.box(0, 0.75, z, 2.6, 0.62, L * 1.002, '#ffffff', { tint }); b.box(0, 1.55, z, 2.6, 0.95, L * 0.96, glass, { glow: 1 }); b.box(0, 2.95, z, 2.4, 0.22, L * 0.94, '#ffffff', { tint: tint * 0.8, tx: 0.15 }); b.box(0, 3.15, z + L * 0.12, 1.5, 0.28, L * 0.2, '#8a8d8f'); }
-  b.box(0, 1.35, -l / 2 - 0.03, 2.3, 1.35, 0.08, glass); b.box(0, 2.6, -l / 2 - 0.05, 1.7, 0.28, 0.08, '#f5a623', { glow: 1 }); for (const s of [-0.9, 0.9]) b.box(s, 0.75, -l / 2 - 0.05, 0.35, 0.25, 0.1, '#fff', { glow: 2 }).box(s, 0.9, l / 2 + 0.05, 0.3, 0.35, 0.1, '#a00', { glow: 3 }); return b;
+  for (const [z, L] of seg) { b.box(0, 0.25, z, 2.45, 0.75, L * 0.98, dark); b.box(0, 0.7, z, 2.55, 2.25, L, white, { tint: 0 }); b.box(0, 0.75, z, 2.6, 0.62, L * 1.002, '#ffffff', { tint }); b.box(0, 1.55, z, 2.6, 0.95, L * 0.96, glass, { glow: 1 }); b.box(0, 2.95, z, 2.4, 0.22, L * 0.94, '#ffffff', { tint: tint * 0.8, tx: 0.15 }); b.box(0, 3.15, z + L * 0.12, 1.5, 0.28, L * 0.2, '#8a8d8f');
+    if (near) { for (let p = z - L / 2 + 1.5; p < z + L / 2 - 0.6; p += 1.45) b.box(0, 1.55, p, 2.63, 0.95, 0.11, white); b.box(0, 3.15, z - L * 0.2, 1.7, 0.2, L * 0.25, '#a4a7a9', { tx: 0.1, tz: 0.15 }); } }
+  b.box(0, 1.35, -l / 2 - 0.03, 2.3, 1.35, 0.08, glass); b.box(0, 2.6, -l / 2 - 0.05, 1.7, 0.28, 0.08, '#f5a623', { glow: 1 }); for (const s of [-0.9, 0.9]) b.box(s, 0.75, -l / 2 - 0.05, 0.35, 0.25, 0.1, '#fff', { glow: 2 }).box(s, 0.9, l / 2 + 0.05, 0.3, 0.35, 0.1, '#a00', { glow: 3 });
+  if (near) {
+    const f = -l / 2, r = l / 2, axles = artic ? [f + 2.7, l * 0.07 - 1.4, r - 2.9] : l > 10 ? [f + 2.7, r - 3.3] : [f + 1.6, r - 2.1];
+    for (const z of axles) { b.box(0, 0.25, z, 2.62, 0.84, 1.3, '#1b1c1e'); for (const s of [-1, 1]) b.wheel(s * 1.17, 0.48, z, 0.48, 0.3).wheel(s * 1.17, 0.48, z, 0.26, 0.32, '#9a9ea2', 8); }
+    // doors on the kerb side of right-hand traffic
+    for (const z of artic ? [f + 1.3, f + l * 0.3, r - l * 0.27] : l > 10 ? [f + 1.3, 0.6] : [f + 3.2]) b.box(1.3, 0.5, z, 0.07, 2.05, 1.25, glass, { glow: 1 }).box(1.335, 0.5, z, 0.02, 2.05, 0.06, dark);
+    b.box(0, 0.3, f - 0.06, 2.5, 0.4, 0.14, dark).box(0, 0.3, r + 0.06, 2.5, 0.3, 0.14, dark).box(0, 1.7, r + 0.03, 2.1, 0.8, 0.08, glass).box(0, 0.55, r + 0.03, 1.3, 0.7, 0.06, dark);
+    for (const s of [-1, 1]) b.box(s * 1.42, 2, f + 0.15, 0.12, 0.45, 0.2, dark).box(s * 1.33, 2.35, f + 0.15, 0.2, 0.06, 0.06, dark);
+  }
+  return b;
 }
 function airliner(L: number, span: number, r: number, engines: number, o: { tProp?: boolean; tTail?: boolean; hump?: boolean } = {}) {
   const b = new B(), y = r + 1.2; b.tube(0, [[-L / 2, r * 0.08, y - r * 0.18], [-L * 0.47, r * 0.55, y - r * 0.08], [-L * 0.42, r * 0.88, y], [-L * 0.36, r, y], [L * 0.22, r, y], [L * 0.38, r * 0.62, y + r * 0.25], [L / 2, r * 0.12, y + r * 0.55]], 10, (i, j) => (i === 1 && (j === 0 || j === 9) ? glass : j >= 4 && j <= 5 ? '#c9cdd0' : white), { tint: (i) => (i >= 5 ? 0.9 : 0), glow: (i, j) => ((j === 2 || j === 7) && i >= 2 && i <= 4 ? 1 : 0) });
@@ -62,6 +94,10 @@ export const MODELS: Record<string, { geo: THREE.BufferGeometry; len: number }> 
   subway: [railcar(20, 3, 3.7, '#c9cccd', 'stripe'), 20], trolley: [railcar(21, 2.65, 3.6, '#ffffff', 'full', '#dfe0dc'), 21], coach: [railcar(25.5, 3.1, 4.7, '#b4b8ba', 'stripe'), 25.5],
   loco: [(() => { const b = new B(); b.box(0, 0.4, 0, 2.7, 1, 17.5, dark); b.box(0, 1.3, 0.8, 3.05, 3.1, 16, '#b9b6c2', { tint: 0.55 }); b.box(0, 1.3, -8.2, 3.05, 2.4, 2.4, '#80276C', { tint: 0.6, tz: 0.5, dz: 0.5 }); b.box(0, 3, -7.2, 2.8, 0.9, 1.2, glass); b.box(0, 4.4, 2, 1.8, 0.4, 8, '#6f6f73'); for (const s of [-0.9, 0.9]) b.box(s, 1.6, -9.4, 0.4, 0.3, 0.2, '#fff', { glow: 2 }); return b; })(), 18.5],
   bus: [bus(12.2, false, 1), 12.2], artic: [bus(18.3, true, 1), 18.3], shuttle: [bus(8, false, 0.9), 8], ferry: [ferry(), 30],
+  // close-range versions: a key ending in '+' is what `Fleet` draws in place of the plain one when zoomed in
+  'bus+': [bus(12.2, false, 1, true), 12.2], 'artic+': [bus(18.3, true, 1, true), 18.3], 'shuttle+': [bus(8, false, 0.9, true), 8], 'trolley+': [[0, 1, 2].reduce((b, j) => b.add(tramSeg(j), (j - 1) * TRAM_SEG), new B()), 21],
+  // the same tram as three pieces, for a track to bend: `Fleet.consist` draws these when it has a path
+  'trolley+0': [tramSeg(0), TRAM_SEG], 'trolley+1': [tramSeg(1), TRAM_SEG], 'trolley+2': [tramSeg(2), TRAM_SEG],
   narrow: [airliner(39, 35, 1.95, 2), 39], wide: [airliner(64, 60, 3, 2), 64], quad: [airliner(71, 66, 3.1, 4, { hump: true }), 71], regional: [airliner(32, 27, 1.4, 2, { tTail: true }), 32], prop: [airliner(22, 27, 1.2, 2, { tProp: true }), 22], bizjet: [airliner(20, 19, 1.05, 2, { tTail: true }), 20], ga: [ga(), 9], heli: [heli(), 13],
   container: [container(), 100], tanker: [tanker(), 100], cruise: [cruise(), 100], tug: [tug(), 28], sail: [sail(), 14], boat: [boat(), 20], fishing: [fishing(), 24],
 } as Record<string, [B, number]>).map(([k, [b, l]]) => [k, { geo: b.build(), len: l }]));

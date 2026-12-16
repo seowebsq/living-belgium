@@ -340,6 +340,7 @@
         "Names": "Namen",
         "Trails": "Sporen",
         "Plain model": "Effen model",
+        "Roof photos": "Dakfoto's",
         "Moving": "In beweging",
         "Harbor & sky": "Water & lucht",
         "Streets": "Straten",
@@ -908,6 +909,7 @@
         "Names": "Noms",
         "Trails": "Traces",
         "Plain model": "Maquette unie",
+        "Roof photos": "Photos des toits",
         "Moving": "En mouvement",
         "Harbor & sky": "Eau et ciel",
         "Streets": "Rues",
@@ -1166,7 +1168,8 @@
         "NMBS": "SNCB",
         "spoor #": "voie #",
         "+# min · spoor #": "+# min · voie #",
-        " Openbaar vervoer: STIB-MIVB – Open Data, De Lijn en NMBS.": " Transports publics : STIB-MIVB – Open Data, De Lijn et la SNCB.",
+        " Openbaar vervoer: STIB-MIVB – Open Data, De Lijn en NMBS.": " Transports publics : STIB-MIVB – Open Data, De Lijn et la SNCB."
+,
         "Buiten dienst": "Hors service",
         "Alleen terugbrengen": "Retour uniquement",
         "Alleen ophalen": "Retrait uniquement",
@@ -1253,7 +1256,8 @@
         "Een miniatuur-Brussel dat draait op de echte gegevens van de stad. The trains, buses, ferries and planes are real and moving where they were last reported, a few seconds behind. The sun, tide and weather follow the real ones.": "A miniature Brussels that runs on the real city's data. The planes, trains and buses are real and moving where they were last reported, a few seconds behind. The sun and weather follow the real ones.",
         "Click anything to see its source and age. De vorm van de stad komt uit open kaartgegevens; kleuren, ramen en bomen zijn gestileerd.": "Click anything to see its source and age. City form is from open map data; colors, windows and trees are stylized.",
         "Following the real sun over Brussel.": "Following the real sun over Brussels.",
-        " Openbaar vervoer: STIB-MIVB – Open Data, De Lijn en NMBS.": " Public transport: STIB-MIVB – Open Data, De Lijn and NMBS/SNCB.",
+        " Openbaar vervoer: STIB-MIVB – Open Data, De Lijn en NMBS.": " Public transport: STIB-MIVB – Open Data, De Lijn and NMBS/SNCB."
+,
         "Buiten dienst": "Out of service",
         "Alleen terugbrengen": "Returns only",
         "Alleen ophalen": "Rentals only",
