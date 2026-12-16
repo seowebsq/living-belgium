@@ -4,6 +4,7 @@
   "name": "Vilvoorde",
   "title": "Living Vilvoorde",
   "home": "https://vilvoordecity.vlaanderenvroeger.be",
+  "by": { "name": "Vlaanderen Vroeger", "url": "https://vlaanderenvroeger.be", "org": true },
   "theme": { "ink": "#fffdf9", "deep": "#1c2226", "acc": "#e07b5c", "fill": "#9b3b1d", "on": "#ffffff" },
   "region": "Vilvoorde en omgeving",
   "description": "Een miniatuur-Vilvoorde dat draait op de echte gegevens van de stad.",
