@@ -131,6 +131,7 @@
         "My neighbourhood": "Mijn buurt",
         "Make this spot my neighbourhood": "Maak van deze plek mijn buurt",
         "What is around it, as a list": "Wat er in de buurt is, als lijst",
+        "Introduction": "Inleiding",
         "The city as a list, without the map": "De stad als lijst, zonder kaart",
         "Open the live 3D city": "Open de live 3D-stad",
         "That place is outside the area this site covers.": "Die plek ligt buiten het gebied van deze site.",
@@ -700,6 +701,7 @@
         "My neighbourhood": "Mon quartier",
         "Make this spot my neighbourhood": "Faire de cet endroit mon quartier",
         "What is around it, as a list": "Ce qu'il y a autour, en liste",
+        "Introduction": "Introduction",
         "The city as a list, without the map": "La ville en liste, sans la carte",
         "Open the live 3D city": "Ouvrir la ville 3D en direct",
         "That place is outside the area this site covers.": "Cet endroit est en dehors de la zone couverte par ce site.",
@@ -1366,6 +1368,7 @@
     "form": "De vorm van de stad komt uit open kaartgegevens; kleuren, ramen en bomen zijn gestileerd.",
     "standing": "Een onafhankelijk experiment. Niet verbonden met of goedgekeurd door een gegevensleverancier. Niet voor navigatie, veiligheid of reisbeslissingen.",
     "privacy": "/privacy.html",
+    "landing": { "nl": "/welkom.html", "fr": "/bienvenue.html", "en": "/welcome.html" },
     "credits": [
       "Kaart: © ",
       ["OpenStreetMap-bijdragers", "https://www.openstreetmap.org/copyright"],

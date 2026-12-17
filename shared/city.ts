@@ -93,6 +93,8 @@ export interface City {
     bikeshare?: string; layers?: Record<string, string>;
     /** where the city's privacy page is, "/privacy.html" for a file in its static/ folder: linked from About and beside the upload of runs */
     privacy?: string;
+    /** the city's landing page per language, "/welcome.html" for a file in its static/ folder: linked from About */
+    landing?: Record<string, string>;
     /** short paragraphs for About, on what else this city has to find */
     more?: string[];
     /**
