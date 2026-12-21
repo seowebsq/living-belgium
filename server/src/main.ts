@@ -166,7 +166,9 @@ async function api(req: IncomingMessage, res: ServerResponse, u: URL) {
     case '/api/near': {
       const lat = num(q.get('lat'), NaN), lon = num(q.get('lon'), NaN), r = Math.min(num(q.get('r'), 800), 5000);
       if (!Number.isFinite(lat) || !Number.isFinite(lon)) return send(req, res, { error: 'lat, lon required' }, 400);
-      return send(req, res, store.near(lat, lon, r));
+      // a city may know stops it does not put on the map (a thousand bus stops): they join the answer here, nearest first
+      const n = store.near(lat, lon, r), more = (await cityHelper<{ near?(lat: number, lon: number, r: number): (Entity & { d: number })[] }>('adapters/transit/_predictions.ts', 'PREDICTIONS'))?.near?.(lat, lon, r);
+      return send(req, res, more?.length ? { ...n, entities: [...n.entities, ...more].sort((a, b) => a.d - b.d) } : n);
     }
     case '/api/history/range': return send(req, res, db ? { ...db.range(), density: await cached('density', 60000, async () => db!.density()) } : { from: 0, to: 0, frames: 0, density: [] });
     case '/api/history/block': {

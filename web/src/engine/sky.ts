@@ -12,7 +12,7 @@ export function sunMoon(ms: number, lat: number = CENTER.lat, lon: number = CENT
   const ml = 218.316 + 13.176396 * d, mm = (134.963 + 13.064993 * d) * R, mf = (93.272 + 13.22935 * d) * R, ll = (ml + 6.289 * Math.sin(mm)) * R, mb = 5.128 * Math.sin(mf) * R; let ph = ((ll - L) / (2 * Math.PI)) % 1; if (ph < 0) ph += 1;
   return { sun: hz(...eq(L, 0)), moon: hz(...eq(ll, mb)), phase: ph, illum: (1 - Math.cos(ph * 2 * Math.PI)) / 2 };
 }
-const dir = (alt: number, az: number, o: THREE.Vector3) => o.set(Math.cos(alt * R) * Math.sin(az * R), Math.sin(alt * R), -Math.cos(alt * R) * Math.cos(az * R));
+export const dir = (alt: number, az: number, o: THREE.Vector3) => o.set(Math.cos(alt * R) * Math.sin(az * R), Math.sin(alt * R), -Math.cos(alt * R) * Math.cos(az * R));
 const S = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 export interface WeatherLike { tempC?: number; cloud?: number; precipMmH?: number; snowMmH?: number; snowDepthM?: number; visibilityM?: number; windMps?: number; windDir?: number; wx?: string }

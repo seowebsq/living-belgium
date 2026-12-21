@@ -15,7 +15,7 @@ export const LAYERS: Layer[] = [
   { id: 'groundwater', name: 'Groundwater wells', group: 'Under the city', on: false, kinds: ['gauge'], icon: 'drop', color: '#4d86a8', far: 3, sources: /^groundwater/ },
   { id: 'buoys', name: 'Buoys, tides & currents', group: 'Harbor & sky', on: true, kinds: ['buoy', 'gauge'], icon: 'wave', color: '#3f8fa8', far: 14 },
   { id: 'marine', name: 'Notices to mariners', group: 'Harbor & sky', on: true, events: ['marine', 'port-call', 'bridge'], icon: 'anchor', color: '#4d6f8f', far: 7 },
-  { id: 'sky', name: 'Sky & satellites', group: 'Harbor & sky', on: true, events: ['astronomy', 'satellite-pass', 'launch'], icon: 'star', color: '#8f86c9', far: 99 },
+  { id: 'sky', name: 'Sky & satellites', group: 'Harbor & sky', on: true, kinds: ['satellite'], events: ['astronomy', 'satellite-pass', 'launch'], icon: 'star', color: '#8f86c9', far: 99 },
   { id: 'weatheralerts', name: 'Weather alerts', group: 'Harbor & sky', on: true, events: ['weather-alert', 'flood', 'lightning', 'emergency-alert'], icon: 'alert', color: '#c9574d', far: 99 },
   { id: 'clouds', name: 'Clouds', group: 'Harbor & sky', on: true, icon: 'cloud', color: '#9aa7b3', far: 99 },
   { id: 'radar', name: 'Precipitation radar', group: 'Harbor & sky', on: false, icon: 'cloud', color: '#5b93c9', far: 99 },
@@ -41,7 +41,7 @@ export const LAYERS: Layer[] = [
   { id: 'safety', name: 'Published safety reports', group: 'City life', on: false, events: ['crime-report', 'fire-report'], icon: 'dot', color: '#7a7f88', far: 30, note: 'historical' },
   { id: 'wildlife', name: 'Wildlife sightings', group: 'Nature', on: false, kinds: ['wildlife'], events: ['wildlife'], icon: 'bird', color: '#5f8f4d', far: 12 },
   { id: 'air-sensors', name: 'Weather & environment sensors', group: 'Nature', on: false, kinds: ['sensor'], events: ['water-quality', 'air-quality', 'earthquake'], icon: 'sensor', color: '#5f9a9a', far: 24, notSources: /count/ },
-  { id: 'infra', name: 'Internet & radio', group: 'World', on: false, kinds: ['radio', 'satellite', 'place', 'other'], events: ['other'], icon: 'sensor', color: '#7a6fb0', far: 24, sources: /./ },
+  { id: 'infra', name: 'Internet & radio', group: 'World', on: false, kinds: ['radio', 'place', 'other'], events: ['other'], icon: 'sensor', color: '#7a6fb0', far: 24, sources: /./ },
 ];
 // a city's own lists of places (city.json feeds), each a layer before the last group, so it is chosen ahead of the catch-all there
 for (const f of CITY.feeds ?? []) LAYERS.splice(LAYERS.findIndex((l) => l.group === 'World'), 0, { id: `feed-${f.id}`, name: f.name, group: 'City life', on: f.on !== false, kinds: ['place'], sources: new RegExp(`^feed-${f.id}$`), icon: f.icon ?? 'dot', color: /^#[0-9a-f]{6}$/i.test(f.color ?? '') ? f.color! : '#5f9a7a', far: 4 });

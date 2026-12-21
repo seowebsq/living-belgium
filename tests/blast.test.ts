@@ -74,3 +74,14 @@ it('keeps every particle finite through ignition, cloud growth and dissipation',
     });
   }
 });
+
+it('lets the simulated fluid play the fireball, then hands over to the cloud, and falls back to puffs if it fails', () => {
+  const { en, blast } = setup(); Object.assign(en, { post: { w: 800, h: 600 } });
+  const fire = { ok: true, mesh: new THREE.Object3D(), start: vi.fn(), frame: vi.fn() }; Object.assign(blast, { fire });
+  // opacity of the hot puffs: kind 0 is the fireball
+  const ball = () => { const a = (en.scene.children[0].children.find((o) => (o as THREE.Mesh).geometry?.getAttribute('iCol')) as THREE.Mesh).geometry.getAttribute('iCol'); let sum = 0; for (let i = 0; i < a.count; i++) if (a.getW(i) === 0) sum += a.getY(i); return sum; };
+  blast.start(); blast.tick(1); expect(fire.start).toHaveBeenCalledTimes(1); expect(fire.mesh.visible).toBe(true); expect(ball()).toBe(0);
+  blast.tick(8); const n = fire.frame.mock.calls.length; expect(fire.mesh.visible).toBe(false); blast.tick(1); expect(fire.frame).toHaveBeenCalledTimes(n);
+  blast.stop(); blast.start(); blast.tick(1); expect(fire.start).toHaveBeenCalledTimes(2);
+  fire.ok = false; blast.tick(.5); expect(fire.mesh.visible).toBe(false); expect(ball()).toBeGreaterThan(0);
+});

@@ -48,11 +48,13 @@ const city: Plugin = {
   closeBundle() { if (existsSync(cityStatic)) cpSync(cityStatic, out, { recursive: true }); },
 };
 
+/** Where the dev page gets its live data: the local server, or API=https://a.living.city to look at a page with a running city's data. */
+const API = { target: process.env.API ?? 'http://localhost:8787', changeOrigin: true };
 export default defineConfig({
   root,
   publicDir: join(root, 'static'),
   // the live city, and the same city as a plain list (nearby.html) for devices and readers the 3D scene does not suit
-  build: { outDir: out, emptyOutDir: true, target: 'es2022', chunkSizeWarningLimit: 1200, rolldownOptions: { input: { index: join(root, 'index.html'), nearby: join(root, 'nearby.html') } } },
-  server: { port: 5173, host: true, proxy: { '/api': 'http://localhost:8787', '^/city/(past/[^/]+/|tours/(audio|img)/|wiki/)': 'http://localhost:8787' } },
+  build: { outDir: out, emptyOutDir: true, target: 'es2022', chunkSizeWarningLimit: 1200, rolldownOptions: { input: { index: join(root, 'index.html'), nearby: join(root, 'nearby.html'), screen: join(root, 'screen.html') } } },
+  server: { port: 5173, host: true, proxy: { '/api': API, '^/city/(past/[^/]+/|tours/(audio|img)/|wiki/)': API } },
   plugins: [city],
 });

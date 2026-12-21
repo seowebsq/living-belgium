@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { COMMON_FRAG, U } from '../engine/env.ts';
 import type { Engine } from '../engine/engine.ts';
 import type { Pose } from '../engine/camera.ts';
+import type { Fireball } from './fireball.ts';
 
 /**
  * A simulated explosion over the place the visitor clicks (the city centre when none is given), for show: a flash that lights the whole city, a fireball, a shock front through
@@ -13,6 +14,9 @@ import type { Pose } from '../engine/camera.ts';
  *
  * A cinematic, deliberately exaggerated sequence: incandescent ejecta, two ground-pressure rings, and a rolling cloud.
  * Cloud growth is compressed into seconds; this is a visual Easter egg, not a physical model. It clears after 90 seconds.
+ * Where the browser has WebGPU and the card is up to it, the fireball is a simulated fluid instead of puffs (live/fireball.ts), if it
+ * is ready by the time of the click. It burns for some eight seconds, while the cloud of puffs takes over from it.
+ *
  * The camera pulls back for the rising cloud, then returns to the original view when the simulation ends.
  */
 const FIRE = 56, CAP = 220, STEM = 90, DUST = 110, SPARK = 96, N = FIRE + CAP + STEM + DUST + SPARK, END = 90, TAU = Math.PI * 2;
@@ -44,6 +48,8 @@ export class Blast {
   private rings: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>[] = [];
   /** where it goes off, in the scene's metres: the centre unless start() is told another place */
   private ox = 0; private oz = 0;
+  /** the simulated fluid once it is ready, and whether this explosion uses it */
+  private fire: Fireball | null = null; private arming = false; private fluid = false; private at = new THREE.Vector3();
   private pose0: Pose | null = null; private reduced = false; private camera = false;
 
   constructor(private en: Engine, private note: (on: boolean) => void) {
@@ -70,11 +76,17 @@ export class Blast {
     this.group.add(this.dome, puffs); this.group.visible = false; en.scene.add(this.group);
   }
   get on() { return this.t >= 0; }
+  /** Someone is about to set one off: fetch and compile the fluid meanwhile. It is kept for the next one. */
+  arm() {
+    if (this.arming || !('gpu' in navigator) || !['medium', 'high'].includes(this.en.tier)) return; this.arming = true;
+    void import('./fireball.ts').then((m) => m.Fireball.create()).then((f) => { if (f) { f.mesh.visible = false; this.group.add(f.mesh); this.fire = f; } }).catch((e) => console.warn('fireball:', e));
+  }
   private fov0 = 20;
   start(x = 0, z = 0) {
     if (this.on) return; this.ox = x; this.oz = z;
     this.fov0 = this.en.rig.cam.fov; this.pose0 = { ...this.en.rig.pose }; this.reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
     this.camera = !this.reduced && !this.en.rig.follow; this.base = this.en.city.height(x, z); this.t = 0; this.group.visible = true;
+    this.fluid = !!this.fire?.ok; if (this.fire) this.fire.mesh.visible = this.fluid; if (this.fluid) { this.fire!.start(); this.at.set(x, this.base, z); }
     if (this.camera) this.en.rig.flyTo({ x, z, dist: Math.max(6500, Math.min(12000, this.en.rig.pose.dist)), tilt: 32 }, 1.2);
     this.tick(0); this.note(true);
   }
@@ -97,18 +109,19 @@ export class Blast {
     if (t0 < 3 && t >= 3 && this.camera) en.rig.flyTo({ x: ox, z: oz, dist: 26000, tilt: 12 }, 14);
     const age = t * 5, fade = 1 - ramp(t, 48, END), wx = U.uWind.value.x * t * 6, wz = U.uWind.value.y * t * 6;
     const H = b + 8500 * ease(age, 90), Rc = 150 + 2400 * ease(age, 150), rc = 120 + 1400 * ease(age, 120), front = shockFront(t);
-    let i = 0;
+    if (this.fluid && !this.fire!.ok) { this.fluid = false; this.fire!.mesh.visible = false; } // the card gave up: back to puffs
+    let i = 0; const puff = this.fluid ? 0 : 1, late = this.fluid ? 2.5 : 0;
     const put = (x: number, y: number, z: number, r: number, heat: number, op: number, kind: number) => { const k = i * 8; T[k] = x + ox; T[k + 1] = y; T[k + 2] = z + oz; T[k + 3] = r; T[k + 4] = heat; T[k + 5] = op; T[k + 6] = s[i * 4]; T[k + 7] = kind; i++; };
     // the fireball: grows in a breath, rises, and cools into the heart of the cap
     const Rf = 420 * ease(t, 0.45), fy = b + Rf * 0.9 + 110 * t;
     for (let j = 0; j < FIRE; j++) { const k = i * 4, th = s[k] * TAU, ph = Math.acos(2 * s[k + 1] - 1), rr = Math.cbrt(s[k + 2]) * Rf * 0.7;
-      put(Math.sin(ph) * Math.cos(th) * rr + wx * 0.3, fy + Math.cos(ph) * rr, Math.sin(ph) * Math.sin(th) * rr + wz * 0.3, (40 + 60 * s[k + 3]) * (0.4 + Rf / 200), 1.4 * Math.exp(-t / 4.5), Math.min(1, t * 20) * (1 - ramp(t, 7, 16)), 0); }
+      put(Math.sin(ph) * Math.cos(th) * rr + wx * 0.3, fy + Math.cos(ph) * rr, Math.sin(ph) * Math.sin(th) * rr + wz * 0.3, (40 + 60 * s[k + 3]) * (0.4 + Rf / 200), 1.4 * Math.exp(-t / 4.5), Math.min(1, t * 20) * (1 - ramp(t, 7, 16)) * puff, 0); }
     // the cap: a ring of smoke rolling over itself, up the middle and down the outside
     for (let j = 0; j < CAP; j++) { const k = i * 4, th = s[k] * TAU, ph = s[k + 1] * TAU - t * 0.06, w = Rc + rc * Math.cos(ph) * 0.9;
-      put(Math.cos(th) * w + wx, H + rc * Math.sin(ph) * 0.62, Math.sin(th) * w + wz, (0.75 + 0.5 * s[k + 3]) * (120 + 700 * ease(age, 120)), Math.exp(-t / 12) * (0.5 - 0.5 * Math.sin(ph)) * 1.2, ramp(t, 0.6, 3.5) * fade, 1); }
+      put(Math.cos(th) * w + wx, H + rc * Math.sin(ph) * 0.62, Math.sin(th) * w + wz, (0.75 + 0.5 * s[k + 3]) * (120 + 700 * ease(age, 120)), Math.exp(-t / 12) * (0.5 - 0.5 * Math.sin(ph)) * 1.2, ramp(t, 0.6 + late, 3.5 + late * 1.5) * fade, 1); }
     // the stem: drawn up from the ground into the cap, twisting as it goes
     for (let j = 0; j < STEM; j++) { const k = i * 4, u = s[k], th = s[k + 1] * TAU + t * 0.16, rs = (50 + 550 * ease(age, 90)) * (0.6 + 0.6 * s[k + 2]);
-      put(Math.cos(th) * rs + wx * u, b + u * Math.max(0, H - b - rc * 0.35), Math.sin(th) * rs + wz * u, (60 + 420 * ease(age, 90)) * (0.7 + 0.5 * s[k + 3]) * (0.7 + 0.5 * u), 0.9 * Math.exp(-t / 7) * (1 - u), ramp(t, 0.6 + u, 2 + u * 3) * fade, 1); }
+      put(Math.cos(th) * rs + wx * u, b + u * Math.max(0, H - b - rc * 0.35), Math.sin(th) * rs + wz * u, (60 + 420 * ease(age, 90)) * (0.7 + 0.5 * s[k + 3]) * (0.7 + 0.5 * u), 0.9 * Math.exp(-t / 7) * (1 - u), ramp(t, 0.6 + late + u, 2 + late * 1.5 + u * 3) * fade, 1); }
     // The base surge: dust raised behind the shock front out to ~2 km, settling over the next minute.
     for (let j = 0; j < DUST; j++) { const k = i * 4, th = s[k] * TAU, rb = Math.min(front, 2000 + 300 * ease(t, 60)) * (0.8 + 0.35 * s[k + 1]), x = Math.cos(th) * rb, z = Math.sin(th) * rb;
       put(x, en.city.height(x + ox, z + oz) + (20 + 60 * s[k + 2]) * (0.5 + ease(t, 8)), z, (70 + 260 * ease(t, 8)) * (0.7 + 0.6 * s[k + 3]), 0.3 * Math.exp(-t / 3), 0.65 * ramp(t, 0.3, 1.5) * (1 - ramp(t, 22, 65)), 2); }
@@ -134,5 +147,6 @@ export class Blast {
     const width = 2 * Math.atan2(Rc + rc + 120 + 700 * ease(age, 120), Math.max(1, d) * en.rig.cam.aspect) * (180 / Math.PI);
     const want = THREE.MathUtils.clamp(Math.max(2.6 * (up + en.rig.pose.tilt) + 6, width * 1.2), this.fov0, 70), c = en.rig.cam;
     if (this.camera) { c.fov += (want - c.fov) * Math.min(1, dt * 1.5); c.updateProjectionMatrix(); }
+    if (this.fluid) { const k = 1 - ramp(t, 4, 8); this.fire!.mesh.visible = k > 0; if (k > 0) this.fire!.frame(dt, k, c, this.at, en.post.w, en.post.h); }
   }
 }

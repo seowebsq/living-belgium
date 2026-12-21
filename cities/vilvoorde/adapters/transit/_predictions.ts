@@ -1,4 +1,5 @@
 import type { AdapterContext } from '../../../../server/src/core/adapter.ts';
+import { busDepartures, busStopsNear } from './_delijn-stops.ts';
 
 /**
  * The next trains to leave an NMBS station, for the list on a station's card (the engine's /api/predictions). From
@@ -16,5 +17,9 @@ export async function departures(ctx: Pick<AdapterContext, 'json'>, stop: string
   }
   return out.sort((a, b) => a.t - b.t).slice(0, limit);
 }
-/** What the engine's /api/predictions route calls: the feed whose connection to borrow, and the question to ask with it. */
-export const PREDICTIONS = { adapter: 'nmbs-stations', run: (ctx: AdapterContext, stop: string) => departures(ctx, stop) };
+/**
+ * What the engine's /api/predictions route calls: the feed whose connection to borrow, and the question to ask with it.
+ * A stop of De Lijn is answered from its timetable, which is already here. `near` gives /api/near the bus stops, which
+ * are not on the map.
+ */
+export const PREDICTIONS = { adapter: 'nmbs-stations', run: async (ctx: AdapterContext, stop: string) => (stop.startsWith('DELIJN.') ? busDepartures(stop) : departures(ctx, stop)), near: busStopsNear };

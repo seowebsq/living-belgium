@@ -120,7 +120,8 @@ ride along.
 
 ## Credit and licence
 
-Code is [MIT](LICENSE), as Living Boston's is. Thank you to Philip Anderson for building it and for giving it away.
+Code is [MIT](LICENSE), as Living Boston's is. Thank you to Philip Anderson for building it and for giving it away. The simulated explosion's fireball is
+[Fire Pro](https://github.com/dgreenheck/threejs-fire-pro) by Daniel Greenheck, also MIT (`web/vendor/fire-pro`).
 
 Not affiliated with or endorsed by the MIVB-STIB, De Lijn, the NMBS-SNCB, the Brussels-Capital Region, the City of Vilvoorde
 or any data provider. Not for navigation or safety decisions.

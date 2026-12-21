@@ -4,7 +4,7 @@ import { inBounds, type Entity } from '../../../../shared/model.ts';
 /**
  * The NMBS stations on the map, from iRail's list of stations. A station's card lists its next departures
  * (./_predictions.ts). The list hardly changes, so it is read twice a day. Bus stops are not here: there are
- * well over a thousand on the map.
+ * hundreds. They are in ./_delijn-stops.ts, off the map, for the screen and the list page.
  */
 export default defineAdapter({
   id: 'nmbs-stations',

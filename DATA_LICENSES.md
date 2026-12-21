@@ -52,6 +52,11 @@ Building records are a separate layer beside the tiles, made from:
 - Boston Planning Department (PDDL): Article 80 development projects
 - Massachusetts Historical Commission, distributed by MassGIS: Inventory of Historic and Archaeological Assets (MACRIS). No reuse terms are stated; it is shown with credit and a link to each record
 
+## The Moon
+
+The Moon globe wears the colour map of NASA's [CGI Moon Kit](https://svs.gsfc.nasa.gov/4720) (NASA Scientific Visualization Studio, from
+Lunar Reconnaissance Orbiter data). NASA imagery is not copyrighted; credit NASA SVS.
+
 ## Live feeds with conditions
 
 | Source | Condition |

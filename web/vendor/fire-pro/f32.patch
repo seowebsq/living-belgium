@@ -1,0 +1,115 @@
+diff --git a/src/engine/FluidSimulation.ts b/src/engine/FluidSimulation.ts
+index 4cf999d..99230be 100644
+--- a/src/engine/FluidSimulation.ts
++++ b/src/engine/FluidSimulation.ts
+@@ -5,7 +5,7 @@ import { DEFAULT_FUEL } from './fuel.ts';
+ import { FLAME_CHANNELS, MAX_FLAME_KNOTS, packFlameStep } from './flame.ts';
+ import { PressureSolver, type PressureBricks } from './PressureSolver.ts';
+ import { createCurlNoise } from './CurlNoise.ts';
+-import { fluidSource, fluidFirstOrderSource } from './ShaderSources.ts';
++import { forDevice, pressureBytes, fluidSource, fluidFirstOrderSource } from './ShaderSources.ts';
+ import { MeshSourceRasterizer } from './MeshSourceRasterizer.ts';
+ import {
+   TileDirectory,
+@@ -417,7 +417,7 @@ export class FluidSimulation {
+     this.allocate();
+   }
+   static async create(device: GPUDevice, grid: SimulationGrid): Promise<FluidSimulation> {
+-    for (const feature of ['shader-f16', 'texture-formats-tier1'] as const)
++    for (const feature of ['texture-formats-tier1'] as const)
+       if (!device.features.has(feature))
+         throw new Error(
+           `Fire Pro requires the WebGPU device feature "${feature}" for 16-bit simulation storage.`,
+@@ -426,7 +426,7 @@ export class FluidSimulation {
+     try {
+       const module = device.createShaderModule({
+         label: 'Three.js Fire Pro fluid solver',
+-        code: sim.scalarMacCormack ? fluidSource : fluidFirstOrderSource,
++        code: forDevice(device, sim.scalarMacCormack ? fluidSource : fluidFirstOrderSource),
+       });
+       const info = await module.getCompilationInfo();
+       const errors = info.messages.filter((m) => m.type === 'error');
+@@ -587,7 +587,7 @@ export class FluidSimulation {
+   private slotScalars(label: string, slots: number): GPUBuffer {
+     return this.device.createBuffer({
+       label,
+-      size: slots * this.velocityBrickCells ** 3 * 2,
++      size: slots * this.velocityBrickCells ** 3 * pressureBytes(this.device),
+       usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST,
+     });
+   }
+diff --git a/src/engine/PressureSolver.ts b/src/engine/PressureSolver.ts
+index 9bf4c5c..c3da8f5 100644
+--- a/src/engine/PressureSolver.ts
++++ b/src/engine/PressureSolver.ts
+@@ -1,3 +1,4 @@
++import { forDevice, pressureBytes } from './ShaderSources.ts';
+ import source from './shaders/pressure.wgsl?raw';
+ import bricks from './shaders/bricks.wgsl?raw';
+ import pool from './shaders/pool.wgsl?raw';
+@@ -88,7 +89,7 @@ export class PressureSolver {
+     const module = device.createShaderModule({
+       label: 'Multigrid pressure solver',
+       // The f16 directive comes first.
+-      code: [source, bricks, pool, tiles, solids].join('\n'),
++      code: forDevice(device, [source, bricks, pool, tiles, solids].join('\n')),
+     });
+     const info = await module.getCompilationInfo();
+     const errors = info.messages.filter((m) => m.type === 'error');
+@@ -146,7 +147,7 @@ export class PressureSolver {
+   private level(owner: GPUBuffer[], index: number, owners: number): Level {
+     const cells = owners * this.cells[index];
+     const scalars = (role: string) =>
+-      this.storage(owner, `Pressure level ${index} ${role}`, cells * 2);
++      this.storage(owner, `Pressure level ${index} ${role}`, cells * pressureBytes(this.device));
+     return {
+       p: [scalars('A'), scalars('B')],
+       rhs: scalars('right-hand side'),
+diff --git a/src/engine/ShaderSources.ts b/src/engine/ShaderSources.ts
+index 98c6630..0f69682 100644
+--- a/src/engine/ShaderSources.ts
++++ b/src/engine/ShaderSources.ts
+@@ -30,6 +30,16 @@ const modules = import.meta.glob<string>('./shaders/fluid-*.wgsl', {
+ });
+ const fluidCoreSource = FLUID_CORE_PARTS.map((name) => modules[`./shaders/${name}`]).join('\n');
+ 
++/** Bytes of one pressure value: without `shader-f16` the solver stores them as f32. */
++export const pressureBytes = (device: GPUDevice): number => (device.features.has('shader-f16') ? 2 : 4);
++/** The same WGSL for a device without `shader-f16`: every half becomes a float. */
++export const forDevice = (device: GPUDevice, code: string): string =>
++  device.features.has('shader-f16')
++    ? code
++    : code
++        .replace('enable f16;', 'alias f16 = f32; alias vec2h = vec2f; alias vec3h = vec3f; alias vec4h = vec4f;')
++        .replace(/\b(\d+(?:\.\d+)?)h\b/g, '$1f');
++
+ /** The fluid solver's kernels. The f16 directive in the pressure part comes first. */
+ export const fluidSource =
+   fluidPressure +
+diff --git a/src/engine/shaders/fluid-sampling.wgsl b/src/engine/shaders/fluid-sampling.wgsl
+index 85b7afe..b401596 100644
+--- a/src/engine/shaders/fluid-sampling.wgsl
++++ b/src/engine/shaders/fluid-sampling.wgsl
+@@ -268,7 +268,8 @@ fn center(id: vec3i) -> vec3f {
+ // Box average of the field cells under one velocity cell. Each linear sample sits
+ // on the shared corner of a 2x2x2 block of field cells and returns its exact mean.
+ fn velocityCellAverage(t: texture_3d<f32>, id: vec3i) -> vec4f {
+-  let ratio = u.velocityGrid.x / u.fieldGrid.x;
++  // round: .12 / .06 is 1.9999999 on some GPUs, which would leave no blocks and a 0 / 0.
++  let ratio = round(u.velocityGrid.x / u.fieldGrid.x);
+   if ratio < 1.5 {
+     return loadCell(t, id, u.fieldGrid.xyz);
+   }
+diff --git a/src/engine/types.ts b/src/engine/types.ts
+index bdcdacd..bee0675 100644
+--- a/src/engine/types.ts
++++ b/src/engine/types.ts
+@@ -68,7 +68,7 @@ export function maxPoolVoxels(
+   brickSize: BrickSize = 16,
+ ): number {
+   const cells = brickSize ** 3;
+-  const bytes = Math.max((brickSize / velocityDivisor) ** 3 * 2, cells / 8);
++  const bytes = Math.max((brickSize / velocityDivisor) ** 3 * 4, cells / 8);
+   const perAxis = poolSlotsPerAxis(brickSize, limits);
+   const side =
+     velocityDivisor === 1

@@ -233,6 +233,6 @@ export class Godzilla {
     for (let i = 0; i < DUST; i++) { const k = i * 5; this.clouds[k + 3] += dt; const age = this.clouds[k + 3], alive = this.clouds[k + 4] > 0 && age < 4;
       P.setXYZ(i, this.clouds[k] + age * 5, this.clouds[k + 1] + age * 14, this.clouds[k + 2]); S.setX(i, this.clouds[k + 4] * (1 + age * .8)); A.setX(i, alive ? (1 - age / 4) * .55 : 0);
     }
-    P.needsUpdate = S.needsUpdate = A.needsUpdate = true; (dust.material as THREE.ShaderMaterial).uniforms.scale.value = this.en.canvas.clientHeight / (2 * Math.tan(this.en.rig.cam.fov * Math.PI / 360));
+    P.needsUpdate = S.needsUpdate = A.needsUpdate = true; (dust.material as THREE.ShaderMaterial).uniforms.scale.value = this.en.cssH / (2 * Math.tan(this.en.rig.cam.fov * Math.PI / 360));
   }
 }

@@ -1,6 +1,8 @@
 import { defineAdapter } from '../../../../server/src/core/adapter.ts';
 import { inBounds, type Entity } from '../../../../shared/model.ts';
-import { gtfsRoutes, pb, vehiclePositions, type GtfsRoute } from '../../../../server/src/adapters/transit/_gtfs.ts';
+import { CITY } from '../../../../shared/city.ts';
+import { gtfsRoutes, pb, tripDelays, vehiclePositions, type GtfsRoute } from '../../../../server/src/adapters/transit/_gtfs.ts';
+import { hasTimetable, readTimetable, setDelays, setTimetable, type Timetable } from './_delijn-stops.ts';
 import { kindOf } from '../../../../server/src/adapters/transit/gtfs-rt.ts';
 
 /**
@@ -17,6 +19,10 @@ import { kindOf } from '../../../../server/src/adapters/transit/gtfs-rt.ts';
  */
 const RT = 'https://api.delijn.be/gtfs/v3/realtime?position=true', STATIC = 'https://api.delijn.be/gtfs/static/v3/gtfs_transit.zip', WEEK = 7 * 24 * 3600e3;
 let fetching = false;
+// The bus stops and their departures (./_delijn-stops.ts) are cut from the same timetable, with the delays this feed carries.
+// ponytail: Vilvoorde only. Brussels borrows this feed and its bounds hold several times the stops: measure the memory
+// and the read before switching it on there.
+const STOPS = CITY.id === 'vilvoorde';
 const OCC = ['empty', 'many seats available', 'few seats available', 'standing room only', 'crushed standing room only', 'full', 'not accepting passengers'];
 
 export default defineAdapter({
@@ -30,10 +36,12 @@ export default defineAdapter({
     if (!d.vehicles.length) { const n = pb(buf).get(2)?.length ?? 0; if (n) throw new Error(`the feed has ${n} entities and no vehicle positions among them`); }
     // buses show at once, with their numbers as soon as the timetable is in; a failed download is tried again in an hour
     const routes = ctx.cacheGet<Record<string, GtfsRoute>>('routes'), sk = ctx.secret('DELIJN_STATIC_KEY');
-    if (!routes && sk && !fetching && !ctx.cacheGet('routes-wait')) {
+    if (STOPS) { if (!hasTimetable()) setTimetable(ctx.cacheGet<Timetable>('timetable') ?? null); setDelays(tripDelays(buf)); }
+    if ((!routes || (STOPS && !hasTimetable())) && sk && !fetching && !ctx.cacheGet('routes-wait')) {
       fetching = true;
-      void ctx.buffer(STATIC, { timeoutMs: 180e3, maxBytes: 400e6, headers: { 'Ocp-Apim-Subscription-Key': sk } }).then(gtfsRoutes)
-        .then((r) => ctx.cacheSet('routes', r, WEEK), (e) => { ctx.log('timetable not read: ' + (e as Error).message); ctx.cacheSet('routes-wait', 1, 3600e3); }).finally(() => { fetching = false; });
+      void ctx.buffer(STATIC, { timeoutMs: 180e3, maxBytes: 400e6, headers: { 'Ocp-Apim-Subscription-Key': sk } })
+        .then(async (zip) => { ctx.cacheSet('routes', gtfsRoutes(zip), WEEK); if (!STOPS) return; const t = await readTimetable(zip, inBounds); setTimetable(t); ctx.cacheSet('timetable', t, WEEK); ctx.log(`timetable read: ${t.stops.length} stops, ${t.trips.length} trips`); })
+        .catch((e) => { ctx.log('timetable not read: ' + (e as Error).message); ctx.cacheSet('routes-wait', 1, 3600e3); }).finally(() => { fetching = false; });
     }
     const out: Entity[] = [];
     for (const v of d.vehicles) {

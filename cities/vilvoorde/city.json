@@ -39,6 +39,7 @@
   },
   "places": [
     ["Centrum", { "x": 0, "z": 0, "dist": 4500, "az": 20, "tilt": 36 }],
+    ["Asiat Park", { "x": 94, "z": -1394, "dist": 1500, "az": 20, "tilt": 40 }],
     ["Brussels Airport", { "x": 3860, "z": 2970, "dist": 5200, "az": 20, "tilt": 36 }],
     ["Hele stad", { "x": 0, "z": 0, "dist": 13200, "az": 0, "tilt": 50 }]
   ],
@@ -105,6 +106,10 @@
       "Lunar Distances": "Maanafstanden",
       "Uncertainty": "Onzekerheid",
       "Norad": "NORAD-nummer",
+      "Direction": "Richting",
+      "Above the horizon": "Boven de horizon",
+      "Distance": "Afstand",
+      "Drawn in the direction it has from the city, not over the ground below it.": "Getekend in de richting waarin het vanuit de stad staat, niet boven de grond eronder.",
       "Illumination": "Verlichting",
       "Magnitude": "Magnitude",
       "Zhr": "Meteoren per uur (ZHR)",
