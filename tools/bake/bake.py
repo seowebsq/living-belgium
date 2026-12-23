@@ -440,7 +440,8 @@ def cluster(v, f, g):
     _, ui = np.unique(np.sort(f2, axis=1), axis=0, return_index=True); return nv, f2[np.sort(ui)].astype('i4')
 # A measured model of the buildings, where the city has one: <GEO>/model/<tx>_<ty>.pkl, made by the city's own recipe
 # (Brussels: cities/brussels/bake/urbis3d.py). Each file lists the buildings whose middle lies in that square kilometre as
-# (footprint, vertices [x east, n north, metres above its ground], triangles). They are built as they are, standing on this
+# (footprint, vertices [x east, n north, metres above its ground], triangles), and after those, if it is given, the name the
+# building goes by where the map gives it none. They are built as they are, standing on this
 # bake's terrain, and the map's building on the same ground is left out. Where there is no file, nothing changes.
 MODEL = GEO + '/model' if os.path.isdir(GEO + '/model') else None
 _model = {}
@@ -600,10 +601,10 @@ def building_tile(tx, ty):
                 v, t = extrude(ps, z0, z0 + h); B.add(v, z0, sty, r, t, z0 + h, ox, on, tint)
             emit_mid(p, z0, z0 + (h if sty else h * .9), sty, r, tint)
 
-    for j, (foot, mv, mt) in enumerate(own):
+    for j, (foot, mv, mt, *called) in enumerate(own):
         c = shapely.get_coordinates(foot); z0 = float(height(c[:, 0], c[:, 1]).min()); h = float(min(mv[:, 2].max(), 250)); x, n = foot.centroid.x, foot.centroid.y
         if h < 2 or foot.area < 12: continue
-        nm, bcls, sub = carry.get(j, ('', '', '')); r = rnd01(x, n); lm = landmark(nm)
+        nm, bcls, sub = carry.get(j, ('', '', '')); nm = called[0] if called else nm; r = rnd01(x, n); lm = landmark(nm)
         sty_name, tint = lm if lm else (style(hood_at(x, n), h, foot.area, bcls, sub, r), 0); sty = STY[sty_name]
         # what stands on the ground reaches a little under it, as a raised box does, so a slope leaves no gap
         v = np.column_stack([mv[:, 0], mv[:, 1], z0 + np.where(mv[:, 2] < 0.3, mv[:, 2] - 4.0, mv[:, 2])]).astype('f8')

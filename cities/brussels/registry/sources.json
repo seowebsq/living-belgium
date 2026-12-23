@@ -462,6 +462,30 @@
   "adapter": "cities/brussels/adapters/roads/motorways.ts"
  },
  {
+  "id": "filenu",
+  "name": "Jams, closures and roadworks on the motorways",
+  "provider": "fileNu.be",
+  "category": "roads",
+  "docs": "https://filenu.be",
+  "endpoint": "https://filenu.be/api/live",
+  "dataType": "JSON: each jam, closed road and roadworks with its road, what it is near, its place, and for a jam its length; with it the measuring sites, the signs over the road and travel times, which are not used here",
+  "coverage": "the motorways and main roads of Flanders, the Brussels ring among them; cut to the city's bounds",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "none published; the site holds an answer for 30 seconds; asked for every 3 minutes, 500 kB each time",
+  "updateFrequency": "each minute",
+  "observedLatency": null,
+  "license": "fileNu.be is this map's publisher's own site. It reads the Vlaams Verkeerscentrum's open data; that licence was not read for this record: read it before going public",
+  "class": "live",
+  "status": "integrated",
+  "tested": {
+   "at": "2026-12-23",
+   "result": "npm run probe: ok in 527 ms, 98 events in the answer, 28 of them inside the bounds (3 jams, 1 closed road, 24 roadworks)"
+  },
+  "limitations": "What the traffic centre reports on its own roads: nothing on the streets inside the city. The answer does not say since when a jam stands, so it counts from the first time it was seen here, which after a restart is the restart. Titles are Dutch only. A road's name can come as the centre writes it (\"N031Gistelsesteenweg\").",
+  "adapter": "cities/brussels/adapters/roads/filenu.ts"
+ },
+ {
   "id": "sensor-community",
   "name": "Fine dust on people's houses",
   "provider": "Sensor.Community",

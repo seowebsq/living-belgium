@@ -4,6 +4,7 @@
     "https://api-management-discovery-production.azure-api.net/api/gtfs/feed/stibmivb/static"
   ],
   "busVariants": 4,
-  "models": { "atomium": [4.341524, 50.894923], "justitiepaleis": [4.35149742, 50.83660093] },
-  "landmarks": [["Atomium", "structure", 4], ["Justitiepaleis", "stone", 1]]
+  "models": { "atomium": [4.341524, 50.894923], "justitiepaleis": [4.35149742, 50.83660093],
+    "stadhuis": [4.35192578, 50.84652093, "Hôtel de Ville - Stadhuis"] },
+  "landmarks": [["Atomium", "structure", 4], ["Justitiepaleis", "stone", 1], ["^Hôtel de Ville - Stadhuis$", "stone", 3]]
 }

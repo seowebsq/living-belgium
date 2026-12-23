@@ -1,0 +1,36 @@
+# The Town Hall on the Grand-Place (1402-1455), for the Brussels bake: bob eval -q --out stadhuis.stl stadhuis.pipe
+# x east, y north, z up, metres; the origin is the middle of the footprint of the wing on the square, on its ground.
+# The body is the Region's own measured model (UrbIS 3D, stadhuis_urbis.obj), kept up to the top of the tower's foot
+# at 37.9 m. That model draws the tower above it as a needle: a thin shaft to 53.6 m and a spike to 93 m. Here the
+# tower is drawn between those measured heights as it stands: the square shaft with its four corner turrets, the
+# octagonal lantern in three stages, the spire, and Saint Michael on top. The front gets its two corner turrets
+# and two rows of dormers on the roof.
+th = 37.9; ox = 3.4; oy = 12.3   # the frame the parts are drawn in: x toward the square, y along the front, from near the tower
+ax = -0.6; ay = 0.7              # the tower's axis in that frame
+_body = load("stadhuis_urbis.obj") | bisect(normal=(0, 0, 1), offset=37.95)
+
+_corners = [(a * 3.75, b * 3.75, 0) for a in (-1, 1) for b in (-1, 1)]
+def ring(r, k=8) = [(r * cos(radians(360 / k * i)), r * sin(radians(360 / k * i)), 0) for i in range(k)]
+_shaft = join(box(7.4, 7.4, 16.0, z0=37.6), [box(8.0, 8.0, 0.5, z0=45.3), box(8.6, 8.6, 0.7, z0=53.2),
+  polygon(8, 0.85, 7.5, z0=50, at=_corners), cone(0.95, 0.08, 4.0, z0=57.5, segs=8, at=_corners)])
+_lantern = join(polygon(8, 3.1, 8.0, z0=53.9), [polygon(8, 3.6, 0.5, z0=61.6), polygon(8, 2.6, 6.5, z0=62.1), polygon(8, 3.0, 0.5, z0=68.3), polygon(8, 2.1, 4.0, z0=68.8),
+  cone(0.3, 0.04, 3.2, z0=62.1, segs=6, at=ring(3.25)), cone(0.26, 0.04, 2.6, z0=68.8, segs=6, at=ring(2.7))])
+_spire = join(cone(2.0, 0.3, 15.7, z0=72.8, segs=8), [cyl(0.45, 0.5, z0=88.5, segs=8), cone(0.5, 0.18, 2.4, z0=89.0, segs=8),
+  sphere(0.3, segs=8, at=(0, 0, 91.7)), box(0.12, 2.0, 1.0, z0=90.2), cyl(0.05, 1.3, z0=91.7, segs=5, at=(0.3, 0.3, 0))])
+_tower = join(_shaft, [_lantern, _spire]) | move(ax, ay, 0)
+
+# the front: an octagonal turret at each end, and dormers in two rows on the roof, which climbs 11.9 m over 7.2 m
+_ends = [(3.4, -32.1, 0), (2.8, 25.8, 0)]
+_ys = [-28.6 + 3.3 * i for i in range(7)] + [8.6 + 3.3 * i for i in range(5)]
+_rows = [(1.0, y, 25.6) for y in _ys] + [(-1.4, y, 29.6) for y in _ys]
+_front = join(polygon(8, 1.5, 30.5, z0=0, at=_ends), [cone(1.7, 0.1, 6.5, z0=30.5, segs=8, at=_ends),
+  box(1.6, 1.3, 1.6, z0=0, at=_rows), cone(1.0, 0.05, 1.0, z0=1.6, segs=4, rot=(0, 0, 45), at=_rows)])
+
+_new = join(_tower, [_front]) | rot(0, 0, th) | move(ox, oy, 0)
+lawn = box(200, 200, 0.2, z0=-0.4) | mat(color="#8a8a86", roughness=1)
+# the part that is written out comes last
+stadhuis = join(_body, [_new]) | mat(color="#c9c2b0", roughness=0.9)
+cx = 74; cy = 68; cz = 45; lx = 3; ly = 12; lz = 40; f = 50
+world(physical=2, sun=(0.5, 0.6, 0.7))
+camera((cx, cy, cz), (lx, ly, lz), fov=f)
+render(size=(700, 900), spp=16)
