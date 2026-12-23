@@ -107,6 +107,8 @@ export interface City {
   repo?: string;
   /** who made this city's site: shown as "by <name>" under the title and in About, linked when there is a `url` */
   by?: { name: string; url?: string; /** a site or a body, not a person */ org?: boolean };
+  /** a site with the traffic on the roads round the city, offered beside the feed as "Traffic information" */
+  trafficInfo?: string;
   /** the address this city is published at. The signup form is shown only there (and on localhost), so a copy elsewhere does not carry it. */
   home?: string;
   /**

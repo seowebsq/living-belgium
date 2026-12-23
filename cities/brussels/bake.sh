@@ -14,8 +14,9 @@ if [ ! -s "$Z" ]; then
   else echo "no DELIJN_STATIC_KEY: De Lijn's bus lines are not drawn"; fi
 fi
 # the Region's own model of every building, walls and roofs (UrbIS 3D, CC0), fetched and made ready just before the
-# tiles are built: 470 MB the first time, kept in $G/urbis. Outside the Region the map's buildings stay.
-PREBAKE="cities/brussels/bake/urbis3d.py cities/brussels/bake/trees.py" sh tools/bake/world.sh
+# tiles are built: 470 MB the first time, kept in $G/urbis. Outside the Region the map's buildings stay. Then the
+# landmarks drawn by hand (cities/brussels/landmarks), each in place of its solid in that model.
+PREBAKE="cities/brussels/bake/urbis3d.py cities/brussels/bake/landmarks.py cities/brussels/bake/trees.py" sh tools/bake/world.sh
 # the python the worldwide bake set up: in Scripts on Windows, in bin elsewhere
 PY=$ROOT/.geo/venv-world/bin/python; [ -d "$ROOT/.geo/venv-world/Scripts" ] && PY=$ROOT/.geo/venv-world/Scripts/python
 # the railway as a network, so trains are placed on the rails: the same step Vilvoorde uses, round this city's centre

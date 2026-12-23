@@ -3,5 +3,7 @@
   "gtfs": [
     "https://api-management-discovery-production.azure-api.net/api/gtfs/feed/stibmivb/static"
   ],
-  "busVariants": 4
+  "busVariants": 4,
+  "models": { "atomium": [4.341524, 50.894923], "justitiepaleis": [4.35149742, 50.83660093] },
+  "landmarks": [["Atomium", "structure", 4], ["Justitiepaleis", "stone", 1]]
 }

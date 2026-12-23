@@ -451,7 +451,7 @@ def style(hood, h, area, cls, sub, rnd):
     if area > 1800 and h < 13: return 'industrial' if rnd < .6 else 'brick'
     return 'brick' if rnd < .62 else 'concrete' if rnd < .82 else 'modern'
 # Named landmarks in the City's model get the material they are known for. (pattern, style, tint)
-# tints, read by the building shader: 1 gilded dome · 2 mirror glass · 3 white steeple · 5 ballpark green · 6 lit sign · 9 white structure
+# tints, read by the building shader: 1 gilded dome · 2 mirror glass · 3 white steeple · 4 polished steel · 5 ballpark green · 6 lit sign · 9 white structure
 LANDMARKS = [(re.compile(p, re.I), sty, tint) for p, sty, tint in [
     (r'john hancock tower', 'glass', 2), (r'^1 dalton|millennium tower|115 winthrop square', 'glass', 0), (r'prudential redevelopment', 'modern', 0),
     (r'^state house$', 'brick', 1), (r'old north church|park street church', 'brick', 3), (r'custom house$|^60 state st|^1 lincoln st|^100 federal st|boston public library|quincy market|christian science church|south station|museum of fine arts', 'stone', 0),

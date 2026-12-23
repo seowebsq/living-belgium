@@ -423,7 +423,7 @@ def style(hood, h, area, cls, sub, rnd):
     if h < 12 and area < 450: return 'wood' if rnd < .88 else 'stone'
     return 'stone' if rnd < .5 else ('modern' if rnd < .8 else 'brick')
 
-# Named landmarks get their own materials (tints: 3 white steeple or tower, 9 white structure): bake.json "landmarks"
+# Named landmarks get their own materials (tints: 3 white steeple or tower, 4 polished steel, 9 white structure): bake.json "landmarks"
 LANDMARKS = [(re.compile(p, re.I), sty, tint) for p, sty, tint in BAKE.get('landmarks', [])]
 def landmark(nm):
     for rx, sty, tint in LANDMARKS:
@@ -431,6 +431,13 @@ def landmark(nm):
     return None
 
 def rnd01(x, n): return (math.sin(x * 12.9898 + n * 78.233) * 43758.5453) % 1.0
+def cluster(v, f, g):
+    """Vertex-cluster simplification: keeps silhouettes and setbacks at a fraction of the triangles (as in cities/boston/bake/bake.py)."""
+    key = np.round(v / g).astype('i8'); u, inv_ = np.unique(key, axis=0, return_inverse=True); inv_ = inv_.reshape(-1); cnt = np.bincount(inv_, minlength=len(u)).astype('f8')
+    nv = np.column_stack([np.bincount(inv_, weights=v[:, k], minlength=len(u)) / cnt for k in range(3)]); nv[:, 2] = np.where(np.bincount(inv_, weights=(v[:, 2] <= v[:, 2].min() + .01), minlength=len(u)) > 0, v[:, 2].min(), nv[:, 2])
+    f2 = inv_[f]; ok = (f2[:, 0] != f2[:, 1]) & (f2[:, 1] != f2[:, 2]) & (f2[:, 0] != f2[:, 2]); f2 = f2[ok]
+    if len(f2) < 4 or len(f2) > .9 * len(f): return v, f
+    _, ui = np.unique(np.sort(f2, axis=1), axis=0, return_index=True); return nv, f2[np.sort(ui)].astype('i4')
 # A measured model of the buildings, where the city has one: <GEO>/model/<tx>_<ty>.pkl, made by the city's own recipe
 # (Brussels: cities/brussels/bake/urbis3d.py). Each file lists the buildings whose middle lies in that square kilometre as
 # (footprint, vertices [x east, n north, metres above its ground], triangles). They are built as they are, standing on this
@@ -602,7 +609,12 @@ def building_tile(tx, ty):
         v = np.column_stack([mv[:, 0], mv[:, 1], z0 + np.where(mv[:, 2] < 0.3, mv[:, 2] - 4.0, mv[:, 2])]).astype('f8')
         bld_geoms.append(foot); rec(*foot.bounds, z0, z0 + h, nm)
         B.add(v, z0, sty, r, mt, z0 + h, ox, on, tint)
-        for p in polys(foot): emit_mid(p, z0, z0 + (h if sty else h * .9), sty, r, tint)
+        if lm:
+            # a named landmark keeps its real form at every distance, as Boston's towers do: a box as tall as its highest
+            # point over its whole footprint is a tower block where a dome stood
+            vs, fs = cluster(v, np.asarray(mt).reshape(-1, 3), 1.1 if h > 60 else 1.5); M.add(vs, z0, sty, r, fs, z0 + h, ox, on, tint); tall.append((vs, z0, sty, r, fs, z0 + h, foot.area, tint))
+        else:
+            for p in polys(foot): emit_mid(p, z0, z0 + (h if sty else h * .9), sty, r, tint)
 
     out = None
     if B.n:

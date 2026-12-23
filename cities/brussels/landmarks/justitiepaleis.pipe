@@ -1,0 +1,41 @@
+# The Palace of Justice (Poelaert, 1883), for the Brussels bake: bob eval -q --out justitiepaleis.stl justitiepaleis.pipe
+# x east, y north, z up, metres; the origin is the middle of the building's footprint, on its ground.
+# The body is the Region's own measured model (UrbIS 3D, justitiepaleis_urbis.obj), kept up to the foot of the tower's
+# columned stages at 76 m. What that model draws as plain blocks is drawn here in its place, to its measured sizes:
+# the square stage with its columns and corner pavilions, the round colonnade, the dome and its lantern, and the two
+# rows of columns beside the great door on the Poelaert square.
+th = 48.3            # the building's axis: its front looks 41.7 degrees east of north
+tx = 7.3; ty = 5.9   # the tower's axis, from the middle of the footprint
+_body = load("justitiepaleis_urbis.obj") | bisect(normal=(0, 0, 1), offset=76)
+
+# the tower, on its own axis: x toward the front
+_c6 = [-9.5 + 3.8 * i for i in range(6)]
+_sq = box(30.4, 30.4, 0.8, z0=75.6)
+  | add(box(22, 22, 8, z0=76))
+  | add(cyl(0.6, 6.8, z0=76.3, segs=10, at=[(c, s * 13, 0) for c in _c6 for s in (-1, 1)] + [(s * 13, c, 0) for c in _c6 for s in (-1, 1)]))
+  | add(box(5.2, 5.2, 9.6, z0=76, at=[(a * 12.4, b * 12.4, 0) for a in (-1, 1) for b in (-1, 1)]))
+  | add(box(28.6, 28.6, 1.0, z0=83))
+_round = cyl(12.4, 2, z0=84, segs=48)
+  | add(cyl(9.4, 6, z0=85.5, segs=40))
+  | add(cyl(0.5, 5.2, z0=85.9, segs=8, at=[(11.2 * cos(radians(15 * i)), 11.2 * sin(radians(15 * i)), 0) for i in range(24)]))
+  | add(cyl(12.0, 1.0, z0=91, segs=48))
+  | add(cyl(8.9, 4.2, z0=92, segs=40))
+  | add(cyl(9.5, 0.5, z0=95.7, segs=40))
+_dome = revolve([(0, 96.2)] + [(8.7 * cos(radians(a)), 96.2 + 6.4 * sin(radians(a))) for a in range(0, 91, 9)], segs=40)
+  | add(cyl(1.5, 1.6, z0=102.2, segs=16)) | add(cone(1.8, 0.25, 1.1, z0=103.7, segs=16))
+
+# the front, in the same frame: the door's piers stand out between two halls, each behind six columns
+y0 = 0.4
+_cols = cyl(1.15, 26, z0=1.2, segs=14, at=[(64.6, y0 + s * (17.6 + 4.2 * i), 0) for i in range(6) for s in (-1, 1)])
+  | add(box(4.6, 26.2, 1.2, z0=0, at=[(64.4, y0 + s * 27.5, 0) for s in (-1, 1)]))
+  | add(box(4.2, 26.2, 2.4, z0=27.2, at=[(64.4, y0 + s * 27.5, 0) for s in (-1, 1)]))
+_ped = extrude2d([(-9.4, 0), (9.4, 0), (0, 3.6)], 3) | rot(90, 0, 90) | align(x, max, 61.9) | align(y, center, y0) | align(z, min, 44.6)
+
+_new = join(_sq, [_round, _dome, _cols, _ped]) | rot(0, 0, th) | move(tx, ty, 0)
+lawn = box(500, 500, 0.2, z0=-0.4) | mat(color="#8a8a86", roughness=1)
+# the part that is written out comes last
+justitiepaleis = join(_body, [_new]) | mat(color="#c9c2b0", roughness=0.9)
+cx = 230; cy = 260; cz = 150; lx = 0; ly = 0; lz = 30; f = 38
+world(physical=2, sun=(0.5, 0.6, 0.7))
+camera((cx, cy, cz), (lx, ly, lz), fov=f)
+render(size=(800, 640), spp=16)

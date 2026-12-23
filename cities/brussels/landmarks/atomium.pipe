@@ -1,0 +1,28 @@
+# The Atomium (Heysel, 1958), for the Brussels bake: bob eval -q --out atomium.obj atomium.pipe
+# x east, y north, z up, metres; the origin is on the ground under the middle sphere. The sizes and the turn are
+# those of the Region's own model (UrbIS 3D), which was measured: spheres of 18 m, 45.2 m between neighbours,
+# the lowest one 15.2 m up, a low sphere pointing 30 degrees east of north.
+R = 9; a = 45.2; D = a * sqrt(3); zb = 15.2; rr = a * sqrt(2 / 3); tr = 1.65
+def P(az, z, r=rr) = (r * sin(radians(az)), r * cos(radians(az)), z)
+low = [P(30 + 120 * i, zb + D / 3) for i in range(3)]
+up = [P(90 + 120 * i, zb + 2 * D / 3) for i in range(3)]
+bot = (0, 0, zb); mid = (0, 0, zb + D / 2); top = (0, 0, zb + D)
+# the twelve edges of the cube and the eight spokes from its middle (the upright one holds the lift)
+_edges = [[bot, p] for p in low] + [[top, p] for p in up] + [[low[i], up[i]] for i in range(3)] + [[low[i], up[(i + 2) % 3]] for i in range(3)]
+_spokes = [[mid, p] for p in low + up] + [[bot, top]]
+_tubes = [tube(e, r=tr, segs=12) for e in _edges + _spokes]
+# each low sphere stands on two legs, 13 m apart at the ground, with the landings of the stair between them
+zl = zb + D / 3 - 7
+def Q(az, s, t) = ((1 - t) * 49.5 * sin(radians(az - s * 7.5)) + t * 38.2 * sin(radians(az - s * 1.2)), (1 - t) * 49.5 * cos(radians(az - s * 7.5)) + t * 38.2 * cos(radians(az - s * 1.2)), zl * t)
+def leg(az, s) = tube([Q(az, s, 0), Q(az, s, 1)], r=[1.0, 0.7], segs=8)
+def landing(az, t) = tube([Q(az, -1, t), Q(az, 1, t)], r=0.45, segs=6)
+_legs = [leg(30 + 120 * i, s) for i in range(3) for s in (-1, 1)] + [landing(30 + 120 * i, k / 6) for i in range(3) for k in range(1, 6)]
+# the part that is written out comes last
+lawn = box(300, 300, 0.2, z0=-0.2) | mat(color="#89b36c", roughness=1)
+atomium = sphere(R, segs=32, at=low + up + [bot, mid, top])
+  | add(cyl(13.3, 4.6, z0=0, segs=48)) | add(cone(7, 4.5, 3.2, z0=4.4, segs=32))
+  | add(_tubes) | add(_legs)
+  | mat("steel", roughness=0.3)
+world(physical=2, sun=(-0.5,-1,0.6))
+camera((150,-190,60), (0,0,48), fov=35)
+render(size=(700,700), spp=24)
