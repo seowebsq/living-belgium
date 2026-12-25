@@ -9,18 +9,20 @@ import * as THREE from 'three';
 import { Engine, SoftwareOnly } from './engine/engine.ts';
 import { isPhone } from './engine/device.ts';
 import { U } from './engine/env.ts';
-import { applySky, phenology } from './engine/sky.ts';
+import { applySky, phenology, sunMoon } from './engine/sky.ts';
 import { Moon } from './live/moon.ts';
 import { Weather } from './engine/weather.ts';
 import { Live } from './live/store.ts';
 import { Fleet } from './live/fleet.ts';
 import { World } from './live/world.ts';
-import { layer, layerOfEntity } from './live/layers.ts';
+import { addLayer, layer, layerOfEntity } from './live/layers.ts';
+import { loadTerraces, sunPath, terraceEntities } from './live/terraces.ts';
+import { heritage, measure, walkFrom, walkTour } from './live/walk.ts';
 import { App, VIEWS, type Poi } from './ui/app.ts';
 import { Clock } from './ui/clock.ts';
 import { Labels, type Place } from './ui/labels.ts';
 import { toX, toZ } from '../../shared/geo.ts';
-import { LANG, h, hourIn, tr } from './ui/dom.ts';
+import { COMP, LANG, fLen, fTime, h, hourIn, tr } from './ui/dom.ts';
 if (LANG) document.documentElement.lang = LANG;
 import { forgetKeeper, keeperToken, nearestRun, removeAny } from './live/runs.ts';
 import { Replay } from './live/replay.ts';
@@ -61,11 +63,18 @@ const future = new Future(en.scene); void future.load().then((any) => { if (any 
 const tours = new Tours(en.scene, (x, z) => en.city.height(x, z)); void tours.load();
 const past = new PastMaps(en.scene, (x, z) => en.city.height(x, z), () => ({ x: en.rig.pose.x, z: en.rig.pose.z, mpp: en.mpp })); void past.load().then((any) => { if (any) en.city.roofPhoto = roofPhotos(past); }); setInterval(() => { if (past.current) past.update(); }, 400);
 const overlays = new Overlays(en.scene, (x, z) => en.city.height(x, z)); if (CITY.runs) overlays.addLive({ id: 'shared-runs', name: 'Runs from visitors', color: '#ff5a3c', group: 'Streets' }, '/api/runs', true); void overlays.load().then(() => overlays.sync());
+// café terraces, gold where the sun of the hour the light shows reaches them and grey where the roofs are in its way: set
+// again each minute, when the light slider moves and after the stream brings a fresh picture of the city
+void loadTerraces().then((ts) => { if (!ts.length) return; addLayer({ id: 'terraces', name: 'Terraces in the sun', group: 'City life', on: false, kinds: ['place'], sources: /^terraces$/, icon: 'sun', color: '#f2b632', far: 4, note: 'if the sky is clear' }); const set = () => { const t = clock.lightTime(); for (const e of terraceEntities(ts, sunPath(t, (x) => sunMoon(x).sun), live.now(), fTime)) live.entities.set(e.id, e); world.invalidate(); }; set(); setInterval(set, 60e3); clock.onChange.push(set); live.onState.push(set); });
 // a simulated explosion where the visitor clicks next, on the rail only with ?boom (ui/app.ts)
 let aim = false; const setAim = (on: boolean) => { aim = on; if (on) blast.arm(); canvas.classList.toggle('aim', on); app.boomNote(on && 'aim', () => setAim(false)); };
 const blast = new Blast(en, (on) => app.boomNote(on, () => blast.stop())); en.onFrame.push((dt) => blast.tick(dt));
 let godzilla: import('./live/godzilla.ts').Godzilla | undefined;
-const app = new App(en, live, fleet, world, clock, { radar, boom: () => { godzilla?.stop(); blast.on ? blast.stop() : setAim(!aim); }, drawHood, plain: (v) => (U.uPlain.value = v ? 1 : 0), overlays: () => overlays.sync(), runs: () => overlays.refresh('shared-runs'), replay: (l, own = true) => replay.play(l, () => app.say(own ? 'That was your run' : 'That was the loop'), !own), replayShown: () => replay.shown, replayHide: () => replay.stop(), past, future, tours });
+// a heritage walk from a spot (live/walk.ts), where the city baked a list of its inventory: the loop becomes the tour "walk",
+// in place of the walk before it
+const hasWalk = { v: false }; void fetch('/city/walk/heritage.json', { method: 'HEAD' }).then((r) => { hasWalk.v = r.ok; }, () => {});
+const walk = async (x: number, z: number, minutes: number) => { const hd = await heritage(), stops = hd && walkFrom(hd.places, x, -z, minutes); if (!hd || !stops) return null; if (tours.current?.id === 'walk') tours.start(null); tours.tours = [...tours.tours.filter((t) => t.id !== 'walk'), walkTour(hd, x, -z, stops, LANG, tr('Heritage walk'), (m, b) => `${fLen(m)} ${tr(COMP(b))}`)]; const m = measure(x, -z, stops); return { stops: stops.length, minutes: Math.round(m.minutes), metres: Math.round(m.metres / 10) * 10 }; };
+const app = new App(en, live, fleet, world, clock, { radar, boom: () => { godzilla?.stop(); blast.on ? blast.stop() : setAim(!aim); }, drawHood, plain: (v) => (U.uPlain.value = v ? 1 : 0), overlays: () => overlays.sync(), runs: () => overlays.refresh('shared-runs'), replay: (l, own = true) => replay.play(l, () => app.say(own ? 'That was your run' : 'That was the loop'), !own), replayShown: () => replay.shown, replayHide: () => replay.stop(), past, future, tours, walk, hasWalk: () => hasWalk.v });
 if (new URLSearchParams(location.search).has('godzilla')) void import('./live/godzilla.ts').then(({ Godzilla }) => {
   godzilla = new Godzilla(en, () => { setAim(false); blast.stop(); app.endRide(); app.setAmbient(false); app.select(null); replay.stop(); }); en.onFrame.push((dt) => godzilla!.tick(dt));
 });
@@ -109,7 +118,7 @@ setTimeout(() => { if (!boot.classList.contains('out')) openUp(2.5); }, 15000);
 // -------------------------------------------------------------- pointing at things
 const at = (e: PointerEvent | MouseEvent) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top] as const; }; let hov = 0;
 canvas.addEventListener('pointermove', (e) => { if (e.buttons || performance.now() - hov < 40) return; hov = performance.now(); const [x, y] = at(e), m = world.pick(x, y), t = m ? null : fleet.pick(x, y, en.rig.cam, canvas.clientWidth, canvas.clientHeight); world.hover = m?.id ?? null; fleet.hover = t?.e.id ?? null; canvas.classList.toggle('hit', !!(m || t)); canvas.title = m ? (m.ev?.title ?? m.e?.label ?? '') : t ? t.e.label : ''; });
-const replay = new Replay(en.scene, (x, z) => en.city.height(x, z), en.rig, () => {}); en.onFrame.push((dt) => replay.tick(dt));
+const replay = new Replay(en.scene, (x, z) => en.city.height(x, z), en.rig, () => {}); en.onFrame.push((dt) => replay.tick(dt)); en.onFrame.push((dt) => overlays.tick(dt));
 // the keeper of the site (opened with ?admin) clicks a run to take it away for everyone
 const keeper = CITY.runs ? keeperToken(tr('The token that removes runs (RUNS_ADMIN_TOKEN):')) : null; let allRuns: { lines: number[][]; ids: string[] } | null = null;
 const learnRuns = () => fetch('/api/runs', { cache: 'no-store', headers: { 'x-run-token': keeper! } }).then((r) => r.json()).then((d) => { if (d.ids) { allRuns = d; app.say('Click a run to remove it'); } else { forgetKeeper(); app.say('That token does not remove runs. Open the page again to give another.'); } }, () => {}); if (keeper) void learnRuns();
@@ -122,5 +131,5 @@ canvas.addEventListener('click', (e) => { if (en.rig.wasDrag) return;
 canvas.addEventListener('dblclick', (e) => { const p = en.city.ground(en.rig.ray(e.clientX, e.clientY)); const [x, y] = at(e), t = fleet.pick(x, y, en.rig.cam, canvas.clientWidth, canvas.clientHeight); if (t) { app.select({ t: 'entity', id: t.e.id }); app.follow(); } else if (p) en.rig.flyTo({ x: p.x, z: p.z, dist: Math.max(400, en.rig.goal.dist * 0.5) }); });
 canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); try { sessionStorage.setItem('lb.lost', String(+(sess('lost') ?? 0) + 1)); sessionStorage.removeItem('lb.force'); } catch { /* ignore */ } setTimeout(() => location.reload(), 1200); });
 // an Easter egg, like Godzilla (?godzilla) and the simulated explosion (?boom): its button is on the rail only for an address with ?apocalypse
-if (new URLSearchParams(location.search).has('apocalypse')) void import('./live/apocalypse.ts').then((m) => m.installApocalypse(en));
+if (new URLSearchParams(location.search).has('apocalypse')) void Promise.all([import('./live/apocalypse.ts'), import('./live/flood.ts')]).then(([m, f]) => m.installApocalypse(en, () => f.nearestLevel([...live.entities.values()].filter((e) => e.kind === 'gauge'), CITY.center.lat, CITY.center.lon)));
 en.start(); (window as any).lb = { e: en, U, live, fleet, world, app, clock, labels, weather };

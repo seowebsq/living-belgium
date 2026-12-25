@@ -14,6 +14,7 @@ import { Db } from './core/db.ts';
 import { loadEnv } from './core/env.ts';
 import { cityHelper, loadAdapters, loadRegistry, loadRules, ROOT, tilesCity, tilesDir } from './core/load.ts';
 import type { AdapterContext } from './core/adapter.ts';
+import { localDate, localTime } from './core/adapter.ts';
 import { CITY } from '../../shared/city.ts';
 import { Runner } from './core/runtime.ts';
 import { Store } from './core/store.ts';
@@ -178,6 +179,11 @@ async function api(req: IncomingMessage, res: ServerResponse, u: URL) {
       if (!out) { out = await heavy.run(async () => { const hit = blocks.get(k); if (hit) return hit; const f = db!.block(b); return gz('[' + f.map((x) => `{"t":${x.t * 1000},"rows":${gunzipSync(x.body).toString()}}`).join(',') + ']', { level: 5 }); }); blocks.set(k, out); }
       return body(res, out, closed ? 'public, max-age=86400' : 'public, max-age=10');
     }
+    case '/api/history/day': {
+      // yesterday in the city, midnight to midnight, one picture every ten minutes: the same for everyone until the next midnight
+      const d0 = localTime(localDate(Date.now() - 864e5))!, d1 = localTime(localDate())!;
+      return body(res, await cachedBody('day' + d0, 3600e3, () => heavy.run(() => gz(`{"from":${d0},"to":${d1},"frames":[` + (db?.sampled(d0, d1) ?? []).map((x) => `{"t":${x.t * 1000},"rows":${gunzipSync(x.body).toString()}}`).join(',') + ']}', { level: 5 }))), 'public, max-age=600');
+    }
     case '/api/history/context': {
       const t = Math.floor(num(q.get('t'), Date.now()) / 300e3) * 300e3;
       return body(res, await cachedBody('ctx' + t, 60000, () => heavy.run(() => gz(JSON.stringify({ env: db?.envAt(t) ?? [], events: [], obs: db?.obsBetween(t - 3600e3, t + 300e3) ?? [] })))), 'public, max-age=60');
@@ -230,6 +236,7 @@ const body = (res: ServerResponse, b: Buffer, cache: string) => { res.writeHead(
 /**
  * Maps of earlier years stay where their makers serve them. The list a city bakes (past/maps.json) says which exist; this
  * relays one tile of one of them, and lets it be kept for a month so the makers are asked once and the CDN serves the rest.
+ * A maker that serves pictures by area and not by tile (WMS) has {bbox} in its address: the tile's bounds in EPSG:3857.
  */
 let pastMaps: Map<string, { url: string; z: [number, number] }> | undefined;
 async function past(res: ServerResponse, rel: string) {

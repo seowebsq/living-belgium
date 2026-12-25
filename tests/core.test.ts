@@ -66,6 +66,7 @@ describe('http', () => {
 
 describe('history', () => {
   it('records frames of moving things and prunes them', () => { const s = new Store(), d = new Db(':memory:'), t = Date.now(); s.setEntities('s', '', [ent('a', { t }), ent('st', { kind: 'station', t })]); expect(d.writeFrame(s, t)).toBe(1); const f = d.frames(t - 2000, t + 2000); expect(f[0].rows[0][0]).toBe('a'); d.prune(0, 1); expect(d.range().frames).toBeLessThanOrEqual(1); d.db.prepare('update frames set t = t - 7200').run(); d.prune(1, 1); expect(d.range().frames).toBe(0); });
+  it('thins a stretch of history to the first frame of every ten minutes', () => { const s = new Store(), d = new Db(':memory:'), t0 = 1_800_000_000_000; s.setEntities('s', '', [ent('a', { t: t0 })]); for (const m of [0, 1, 9, 10, 25, 61]) { s.setEntities('s', '', [ent('a', { t: t0 + m * 60e3 })]); d.writeFrame(s, t0 + m * 60e3); } expect(d.sampled(t0, t0 + 3600e3).map((f) => (f.t * 1000 - t0) / 60e3)).toEqual([0, 10, 25]); expect(d.sampled(t0 + 3600e3, t0 + 7200e3)).toHaveLength(1); });
   it('finds events that were live at a past moment', () => { const s = new Store(), d = new Db(':memory:'); s.putEvent(evt('e')); d.writeEvents(s, new Map()); expect(d.eventsBetween(Date.now() - 1000, Date.now() + 1000).length).toBe(1); expect(d.eventsBetween(0, 1000).length).toBe(0); });
 });
 

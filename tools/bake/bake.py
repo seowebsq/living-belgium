@@ -431,6 +431,10 @@ def landmark(nm):
     return None
 
 def rnd01(x, n): return (math.sin(x * 12.9898 + n * 78.233) * 43758.5453) % 1.0
+def roof_mean(v, f):
+    """How high a solid's roof lies on average, each face counting for the ground it covers: a church's is its nave's, whatever its spire."""
+    a, b, c = v[f[:, 0]], v[f[:, 1]], v[f[:, 2]]; n = np.cross(b - a, c - a); w = np.where(np.abs(n[:, 2]) > .2 * np.linalg.norm(n, axis=1), np.abs(n[:, 2]), 0.0)
+    return float((w * (a[:, 2] + b[:, 2] + c[:, 2])).sum() / (3 * w.sum())) if w.sum() > 2 else float(v[:, 2].max())
 def cluster(v, f, g):
     """Vertex-cluster simplification: keeps silhouettes and setbacks at a fraction of the triangles (as in cities/boston/bake/bake.py)."""
     key = np.round(v / g).astype('i8'); u, inv_ = np.unique(key, axis=0, return_inverse=True); inv_ = inv_.reshape(-1); cnt = np.bincount(inv_, minlength=len(u)).astype('f8')
@@ -524,7 +528,7 @@ def building_tile(tx, ty):
     x0, n0 = tx * TILE, ty * TILE; ox, on = x0 + 500, n0 + 500; bx = box(x0, n0, x0 + TILE, n0 + TILE)
     B, M = BMesh(), BMesh(); names = {}; info = []; tall = []
     bld_geoms = []
-    def emit_mid(foot, z0, top, sty, r, tint=0):
+    def emit_mid(foot, z0, top, sty, r, tint=0, mid=True):
         o = obb(foot)
         if o is None: return
         c, a, b, ar = o
@@ -533,7 +537,8 @@ def building_tile(tx, ty):
             s = foot.simplify(2.5)
             if not s.is_valid or s.geom_type != 'Polygon': s = Polygon(c)
             v, i = extrude(Polygon(s.exterior), z0, top, 3)
-        M.add(v, z0, sty, r, i, top, ox, on, tint); tall.append((v, z0, sty, r, i, top, foot.area, tint))
+        if mid: M.add(v, z0, sty, r, i, top, ox, on, tint)
+        tall.append((v, z0, sty, r, i, top, foot.area, tint))
     def rec(x_0, n_0, x_1, n_1, z0, top, name):
         k = 0
         if name: k = names.setdefault(name, len(names) + 1)
@@ -610,10 +615,18 @@ def building_tile(tx, ty):
         v = np.column_stack([mv[:, 0], mv[:, 1], z0 + np.where(mv[:, 2] < 0.3, mv[:, 2] - 4.0, mv[:, 2])]).astype('f8')
         bld_geoms.append(foot); rec(*foot.bounds, z0, z0 + h, nm)
         B.add(v, z0, sty, r, mt, z0 + h, ox, on, tint)
-        if lm:
-            # a named landmark keeps its real form at every distance, as Boston's towers do: a box as tall as its highest
-            # point over its whole footprint is a tower block where a dome stood
-            vs, fs = cluster(v, np.asarray(mt).reshape(-1, 3), 1.1 if h > 60 else 1.5); M.add(vs, z0, sty, r, fs, z0 + h, ox, on, tint); tall.append((vs, z0, sty, r, fs, z0 + h, foot.area, tint))
+        mf = np.asarray(mt).reshape(-1, 3)
+        # A named landmark keeps its real form at every distance, as Boston's towers do, and so does any solid whose top stands
+        # well above the bulk of its roof: a church with its tower, a slab on a podium. Raised to its highest point over its
+        # whole footprint, such a building is a block where a spire stood. Over 8 m and a quarter of its height is 1.7% of
+        # Brussels's solids (3,929 of 228,772); at 6 m it is 5%. The far tiles, which every visitor fetches whole, keep the form
+        # only of those that stand over 15 m above their roof (372), the others their box: with all of them they grew by half.
+        over = h - roof_mean(np.asarray(mv, 'f8'), mf)
+        if lm or over > max(8.0, .25 * h):
+            vs, fs = cluster(v, mf, 1.1 if h > 60 else 1.5); M.add(vs, z0, sty, r, fs, z0 + h, ox, on, tint)
+            if lm or over > 15: tall.append((vs, z0, sty, r, fs, z0 + h, foot.area, tint))
+            else:
+                for p in polys(foot): emit_mid(p, z0, z0 + (h if sty else h * .9), sty, r, tint, mid=False)
         else:
             for p in polys(foot): emit_mid(p, z0, z0 + (h if sty else h * .9), sty, r, tint)
 

@@ -37,6 +37,8 @@ export class Db {
   }
   /** Raw gzipped frames of one five-minute block, oldest first. */
   block(b: number, n = 24) { return this.db.prepare('select t, body from frames where t >= ? and t < ? order by t limit ?').all(b * 300, b * 300 + 300, n) as { t: number; body: Buffer }[]; }
+  /** Raw gzipped frames thinned to the first of every `step` seconds between two moments: a day told in a few hundred pictures. */
+  sampled(from: number, to: number, step = 600) { return this.db.prepare('select t, body from frames where t in (select min(t) from frames where t >= ? and t < ? group by t / cast(? as integer)) order by t').all(Math.floor(from / 1000), Math.floor(to / 1000), step) as { t: number; body: Buffer }[]; }
   range() {
     const r = this.db.prepare('select min(t) a, max(t) b, count(*) n from frames').get() as any;
     return { from: (r.a ?? 0) * 1000, to: (r.b ?? 0) * 1000, frames: r.n as number };

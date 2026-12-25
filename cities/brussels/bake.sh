@@ -28,8 +28,28 @@ PY=$ROOT/.geo/venv-world/bin/python; [ -d "$ROOT/.geo/venv-world/Scripts" ] && P
 # maps and air photographs of earlier years, to lay under today's buildings: Vilvoorde's list, served by Digitaal Vlaanderen,
 # which covers Brussels too. Left out: the Atlas der Buurtwegen and the Popp map, which are blank over the Region.
 "$PY" cities/vilvoorde/bake/pastmaps.py "$OUT" abw,popp
+# The Region's own air photographs, 1930 to 1996 (Bruciel), would join that list with the line below. It is left out
+# until they have been seen working: on 25 December 2026 the Region's picture server answered 503 to every request.
+# "$PY" cities/brussels/bake/airphotos.py "$OUT"
 # what lies under the city: covered rivers, the walls, tunnels, power lines and pipelines, as layers that are off until asked for
 "$PY" cities/brussels/bake/overlays.py "$G" "$OUT"
+# Brussels that is gone, from the Region's own drawings (Bruciel, CC BY 4.0): the trams of 1953 with lights along the old
+# routes, the two city walls and their gates, the Senne before it was vaulted over, the blocks taken for the Junction
+mkdir -p "$G/misc/bruciel"
+for L in TramMetro_1953 Historique_Premiere_enceinte Historique_Portes_premiere_enceinte Historique_Deuxieme_enceinte Historique_Portes_deuxieme_enceinte Historique_La_Senne_vers_1860 Historique_Expropriation_Jonction_Nord_Midi; do
+  [ -s "$G/misc/bruciel/$L.json" ] || curl -fsSL --retry 3 -o "$G/misc/bruciel/$L.json" "https://gis.urban.brussels/geoserver/BRUCIEL/ows?service=WFS&version=2.0.0&request=GetFeature&typeNames=BRUCIEL:$L&outputFormat=application/json&srsName=EPSG:4326" || echo "could not fetch $L: its layer will be missing"
+done
+"$PY" cities/brussels/bake/bruciel.py "$G" "$OUT"
+# the named buildings of the Region's inventory of the architectural heritage (Irismonument, CC BY), for the heritage walk
+I="$G/misc/irismonument.json"
+[ -s "$I" ] || curl -fsSL --retry 3 -o "$I" "https://gis.urban.brussels/geoserver/ows?service=WFS&version=2.0.0&request=GetFeature&typeNames=URBAN_DCH_IBH:Irismonument_inventory&outputFormat=application/json&srsName=EPSG:4326&propertyName=NOM_NL,NOM_FR,URL_NL,URL_FR,STREET_NL,STREET_FR,NUMBER,TYPO_NL,TYPO_FR,STYLE_NL,STYLE_FR,BULT,INTERVENANTS,FIRSTIMAGE,GEOMETRY" || echo "the inventory could not be fetched: no heritage walk"
+[ -s "$I" ] && "$PY" cities/brussels/bake/heritage.py "$G" "$OUT"
+# café terraces and how high the roofs stand round each, for "terraces in the sun"
+"$PY" tools/bake/terraces.py "$G" "$OUT"
+# who or what the streets are named after, for a street's card and as three layers; after the overlays, whose list it adds to
+"$PY" tools/bake/streetnames.py "$G" "$OUT"
+# the memorial stones in the pavements, as a list in the city's own folder (city.json feeds)
+"$PY" cities/brussels/bake/memorials.py "$G"
 # the year each building was built, from Brussel Vroeger's public files, and then a year for every vertex of the tiles
 # (Boston's step, with these records): the slider "the city in a year". The files are kept in $G/years once fetched.
 npx tsx cities/brussels/bake/building_years.ts "$G" "$OUT"

@@ -1,3 +1,6 @@
+import { readFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { defineAdapter, plain } from '../core/adapter.ts';
 import { CITY } from '../../../shared/city.ts';
 import { inBounds, type Entity } from '../../../shared/model.ts';
@@ -9,6 +12,7 @@ import { inBounds, type Entity } from '../../../shared/model.ts';
  *   jsonld   a web page that lists its places for search engines (schema.org, in <script type="application/ld+json">):
  *            anything in it with a name and a `geo` of latitude and longitude
  * Taken: the name, the place, a street address and a link. Nothing else in the file or the page is kept.
+ * A list the city keeps itself is a file in its own folder, named in place of an address: `url` "feeds/<name>.geojson".
  * ponytail: the addresses come from the city's own file, so they are trusted. Before a town types them into a form,
  * this needs a guard on where the server may connect (no private or local addresses) and on how much it reads.
  */
@@ -49,11 +53,12 @@ export function places(id: string, format: string, body: string, now: number): E
   return out;
 }
 
-export default (CITY.feeds ?? []).filter((f) => /^[a-z0-9-]+$/.test(f.id) && /^https:\/\//.test(f.url)).map((f) => defineAdapter({
+const OWN = /^feeds\/[a-z0-9-]+\.geojson$/, CITY_DIR = join(dirname(fileURLToPath(import.meta.url)), '../../../cities', CITY.id);
+export default (CITY.feeds ?? []).filter((f) => /^[a-z0-9-]+$/.test(f.id) && (/^https:\/\//.test(f.url) || OWN.test(f.url))).map((f) => defineAdapter({
   id: `feed-${f.id}`,
   intervalMs: Math.max(1, f.hours ?? 24) * 3600e3,
   async poll(ctx) {
-    const out = places(f.id, f.format, await ctx.text(f.url, { timeoutMs: 30e3 }), Date.now());
+    const out = places(f.id, f.format, OWN.test(f.url) ? await readFile(join(CITY_DIR, f.url), 'utf8') : await ctx.text(f.url, { timeoutMs: 30e3 }), Date.now());
     if (!out.length) throw new Error('no place with a name and a position inside the bounds');
     ctx.setEntities(out);
   },

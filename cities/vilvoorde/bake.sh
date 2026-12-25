@@ -24,3 +24,13 @@ PY=$ROOT/.geo/venv-world/bin/python; [ -d "$ROOT/.geo/venv-world/Scripts" ] && P
 "$PY" "cities/$CITY/bake/loops.py" "$G" "$OUT"
 # maps and air photographs of earlier years, laid under the city from the time panel
 "$PY" "cities/$CITY/bake/pastmaps.py" "$OUT"
+# who or what the streets are named after, for a street's card and as three layers
+"$PY" tools/bake/streetnames.py "$G" "$OUT"
+# café terraces and how high the roofs stand round each, for "terraces in the sun"
+"$PY" tools/bake/terraces.py "$G" "$OUT"
+# the protected monuments and established heritage inside the bounds (Onroerend Erfgoed), for the heritage walk
+B=$("$PY" -c "from geo import S, W, N, E; print(f'{W},{S},{E},{N}')")
+for L in bes_monument vast_be; do
+  [ -s "$G/misc/erfgoed-$L.json" ] || curl -fsSL --retry 3 -o "$G/misc/erfgoed-$L.json" "https://www.mercator.vlaanderen.be/raadpleegdienstenmercatorpubliek/wfs?service=WFS&version=2.0.0&request=GetFeature&outputFormat=application/json&typeNames=ps:ps_$L&srsName=EPSG:4326&CQL_FILTER=BBOX(geom,$B,'EPSG:4326')" || echo "could not fetch $L"
+done
+"$PY" "cities/$CITY/bake/heritage.py" "$G" "$OUT"

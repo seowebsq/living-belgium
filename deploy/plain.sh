@@ -23,7 +23,7 @@ echo "sending the code and the build"
 git archive HEAD | ssh "$H" "tar -xf - -C $D"
 tar -cf - dist | ssh "$H" "rm -rf $D/dist && tar -xf - -C $D"
 # the city: whenever the server has another version, or one of the small layers beside the tiles has changed
-SUM=$(find "$TILES" -maxdepth 2 \( -name meta.json -o -name maps.json -o -name routes.json -o -name graph.json.gz -o -name under.json \) -exec cat {} + | sha256sum | cut -c1-16)
+SUM=$(find "$TILES" -maxdepth 2 \( -name meta.json -o -name maps.json -o -name routes.json -o -name graph.json.gz -o -name under.json -o -name streets.json.gz -o -name terraces.json.gz -o -name heritage.json.gz \) -exec cat {} + | sha256sum | cut -c1-16)
 if [ "$(ssh "$H" "cat $D/web/public/.city-sum 2>/dev/null")" != "$SUM" ]; then
   echo "sending the city ($(du -sh "$TILES" | cut -f1))"
   tar -cf - -C "$(dirname "$TILES")" city | ssh "$H" "rm -rf $D/web/public/city.new && mkdir $D/web/public/city.new && tar -xf - -C $D/web/public/city.new --strip-components=1 && rm -rf $D/web/public/city && mv $D/web/public/city.new $D/web/public/city && chmod -R a+rX $D/web/public/city && echo $SUM > $D/web/public/.city-sum"

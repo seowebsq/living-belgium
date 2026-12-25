@@ -167,7 +167,7 @@ Then add your city to [Living World](https://world.pja.fyi): send a pull request
 
 ## 9. Layers beside the tiles (optional)
 
-Six small layers can sit beside a city's tiles. The engine shows whichever exist, and none is required. Boston makes all
+Nine small layers can sit beside a city's tiles. The engine shows whichever exist, and none is required. Boston makes the first
 six in the last steps of its bake; copy and adapt its scripts.
 
 | Layer | Files | What the engine does | Boston's script |
@@ -178,8 +178,14 @@ six in the last steps of its bake; copy and adapt its scripts.
 | The city to come | `future/meta.json`, `future/mesh.bin.gz` | Shows approved and rising buildings from a switch in the time panel | `cities/boston/bake/future.py` |
 | Tours | `tours/tours.json` | Lists them in the places panel; flies stop to stop with text, picture and narration | `cities/boston/bake/tours.py` (needs a free key) |
 | Years | `years/meta.json`, `years/<kind>/<tx>_<ty>.bin.gz` | A slider in the time panel shows the city as it stood in a year | `cities/boston/bake/years.ts` (needs the records) |
+| Street names | `names/streets.json.gz`, three overlays | A street's card says who or what it is named after; three layers colour the streets named after a woman, a man, anything else | `tools/bake/streetnames.py` (any city: OpenStreetMap and Wikidata) |
+| Terraces in the sun | `sun/terraces.json.gz` | A layer of café terraces, gold where the sun of the hour the light shows clears the roofs and grey where it does not; a card says until or from when | `tools/bake/terraces.py` (any city: OpenStreetMap and Overture) |
+| Heritage walk | `walk/heritage.json.gz` | Under Places, a loop of 20, 40 or 60 minutes past buildings of the list from where the visitor is, told as a tour | `tools/bake/walk_list.py`, fed by the city's own step (`cities/brussels/bake/heritage.py`) |
 
-The formats are described at the top of `web/src/live/records.ts`, `overlays.ts`, `pastmaps.ts`, `future.ts` and `tours.ts`. Each layer has its own
+The formats are described at the top of `web/src/live/records.ts`, `overlays.ts`, `pastmaps.ts`, `future.ts`, `tours.ts`, `streetnames.ts`, `terraces.ts` and `walk.ts`.
+An overlay may carry `moving` (lights that travel its lines, as on Brussels's tram network of 1953), and a map of the past may
+be served by area (WMS) with `{bbox}` in its address. A list of places the city keeps itself is a file in its folder,
+`feeds/<name>.geojson`, named as a feed's `url` in `city.json`. Each layer has its own
 version, so it can be rebuilt and deployed without touching the tiles; `deploy/push.sh` sends what changed. The letters
 `b f g l m t` are taken by the tiles themselves.
 

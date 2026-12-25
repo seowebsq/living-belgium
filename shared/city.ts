@@ -63,8 +63,9 @@ export interface City {
   seasons?: 'north' | 'south' | 'evergreen';
   /**
    * Lists of places the city brings itself, each shown as a layer of its own with no code (server/src/adapters/feeds.ts):
-   * `url` is a GeoJSON file of points (`format` "geojson") or a web page that lists its places for search engines
-   * ("jsonld"). `name` is the layer's name, `credit` whose list it is and under which terms, shown with the sources.
+   * `url` is a GeoJSON file of points (`format` "geojson"), at an address or in the city's own folder as
+   * "feeds/<name>.geojson", or a web page that lists its places for search engines ("jsonld"). `name` is the layer's
+   * name, `credit` whose list it is and under which terms, shown with the sources.
    * `icon` is one of the map's glyphs ("dot" when left out), `color` its colour, `hours` how often it is read (24).
    * `on` false leaves the layer switched off until the visitor asks for it.
    */

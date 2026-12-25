@@ -5,7 +5,7 @@ import { shore, waterMaterial } from '../engine/water.ts';
 import { U } from '../engine/env.ts';
 import { h, svg, LANG } from '../ui/dom.ts';
 import { CITY } from '../../../shared/city.ts';
-import { floodLevels } from './flood.ts';
+import { floodLevels, type GaugeNow } from './flood.ts';
 
 function surge(en: Engine) {
   const { gw, gh, gx0, gn0, cell } = en.city.meta;
@@ -67,7 +67,7 @@ function surge(en: Engine) {
   };
 }
 
-export function installApocalypse(en: Engine) {
+export function installApocalypse(en: Engine, gauge: () => GaugeNow | null = () => null) {
   const rail = document.querySelector('.rail');
   if (!rail) return;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -154,8 +154,9 @@ export function installApocalypse(en: Engine) {
       const rise = THREE.MathUtils.smoothstep(elapsed, 0, 35);
       const level = THREE.MathUtils.lerp(water.inland ? water.base : Math.max(0, U.uTide.value), water.base + 12, rise);
       water.rise(level);
-      const meters = (level - water.base).toFixed(1);
-      phases.push('Water +' + (nl ? meters.replace('.', ',') : meters) + ' m');
+      // counted from what the river measures today, where the city has a gauge: its reading now, and what it would read
+      const g = gauge(), f = (v: number) => (nl ? v.toFixed(1).replace('.', ',') : v.toFixed(1));
+      phases.push('Water +' + f(level - water.base) + ' m' + (g ? ` · ${g.name}: ${f(g.level)} → ${f(g.level + level - water.base)} ${g.unit}` : ''));
     }
     const label = phases.join(' · ');
     if (status.textContent !== label) status.textContent = label;

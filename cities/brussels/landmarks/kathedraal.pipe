@@ -1,0 +1,39 @@
+# The Cathedral of St Michael and St Gudula (13th to 15th century), for the Brussels bake:
+#   bob eval -q --out kathedraal.stl kathedraal.pipe
+# x east, y north, z up, metres; the origin is the middle of the building's footprint, on its ground.
+# The body is the Region's own measured model (UrbIS 3D, kathedraal_urbis.obj), kept whole: its towers, nave,
+# transept, choir and chapels are as measured. What it leaves out is what makes the building Gothic, and that is
+# drawn here on its measured walls: the crown of each tower (a parapet with pinnacles, to 64 m), and along the nave
+# and the choir chapels the buttress piers with their pinnacles, with flying buttresses over the aisles of the nave.
+th = -2.5   # the frame the parts are drawn in: x along the nave toward the choir, y across it
+_body = load("kathedraal_urbis.obj")
+
+# a tower's crown, on its flat top at 58.8 m: cx, cy its middle, sx, sy its sides
+def crown(cx, cy, sx, sy) = join(box(sx, 0.5, 1.5, z0=58.8, at=[(cx, cy - sy / 2 + 0.25, 0), (cx, cy + sy / 2 - 0.25, 0)]), [
+  box(0.5, sy, 1.5, z0=58.8, at=[(cx - sx / 2 + 0.25, cy, 0), (cx + sx / 2 - 0.25, cy, 0)]),
+  box(1.8, 1.8, 2.0, z0=58.8, at=[(cx + a * (sx / 2 - 0.9), cy + b * (sy / 2 - 0.9), 0) for a in (-1, 1) for b in (-1, 1)]),
+  cone(1.15, 0.05, 3.2, z0=60.8, segs=4, rot=(0, 0, 45), at=[(cx + a * (sx / 2 - 0.9), cy + b * (sy / 2 - 0.9), 0) for a in (-1, 1) for b in (-1, 1)]),
+  cone(0.6, 0.05, 2.6, z0=60.3, segs=4, rot=(0, 0, 45), at=[(cx + a * (sx / 2 - 0.4), cy, 0) for a in (-1, 1)] + [(cx, cy + b * (sy / 2 - 0.4), 0) for b in (-1, 1)])])
+_crowns = join(crown(-52.9, -13.4, 12.2, 13.8), [crown(-53.1, 10.8, 12.2, 13.6)])
+
+# the nave: a pier between each two bays of the aisles (their walls stand at y -18 and +15.8), a pinnacle on it,
+# and a flying buttress from it over the aisle to the wall of the nave (at y -8.5 and +6.5, 30.6 m high)
+_nx = [-41, -35, -29, -23.5, -17.5, -11]
+_np = [(x, -18.9, 0) for x in _nx] + [(x, 16.8, 0) for x in _nx]
+_nave = join(box(1.3, 2.6, 25, z0=0, at=_np), [cone(0.9, 0.05, 3.6, z0=25, segs=4, rot=(0, 0, 45), at=_np)]
+  + [tube([(x, -18.2, 23.5), (x, -8.6, 28.8)], r=0.45, segs=4) for x in _nx]
+  + [tube([(x, 16.1, 23.5), (x, 6.6, 28.8)], r=0.45, segs=4) for x in _nx])
+
+# the two great chapels beside the choir (their walls at y -27 and +26, 27.2 m high): piers with pinnacles
+_cx = [12, 17.5, 23, 28.5, 33]
+_cp = [(x, -27.9, 0) for x in _cx] + [(x, 26.9, 0) for x in _cx]
+_choir = join(box(1.3, 2.2, 29, z0=0, at=_cp), [cone(0.9, 0.05, 3.4, z0=29, segs=4, rot=(0, 0, 45), at=_cp)])
+
+_new = join(_crowns, [_nave, _choir]) | rot(0, 0, th)
+lawn = box(300, 300, 0.2, z0=-0.4) | mat(color="#8a8a86", roughness=1)
+# the part that is written out comes last
+kathedraal = join(_body, [_new]) | mat(color="#c9c2b0", roughness=0.9)
+cx = -130; cy = -90; cz = 75; lx = -10; ly = 0; lz = 25; f = 40
+world(physical=2, sun=(-0.5, -0.6, 0.7))
+camera((cx, cy, cz), (lx, ly, lz), fov=f)
+render(size=(800, 640), spp=16)

@@ -23,3 +23,10 @@ export function floodLevels(width: number, heights: Float32Array, sea: Uint8Arra
   });
   return levels;
 }
+/** What the river measures now, for the flood to count from: the gauge nearest the centre that reports a level in metres. */
+export interface GaugeNow { name: string; level: number; unit: string }
+export function nearestLevel(gauges: Iterable<{ label?: string; lat?: number; lon?: number; props: any }>, lat: number, lon: number): GaugeNow | null {
+  let best: GaugeNow | null = null, d = Infinity;
+  for (const g of gauges) { const r = g.props?.readings?.[0], v = Number(r?.value); if (!r || !Number.isFinite(v) || !/^m(\s|$)/.test(String(r.unit)) || g.lat == null || g.lon == null) continue; const k = Math.hypot(g.lat - lat, (g.lon - lon) * 0.63); if (k < d) { d = k; best = { name: String(g.label ?? ''), level: v, unit: String(r.unit) }; } }
+  return best;
+}
