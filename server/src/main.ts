@@ -104,6 +104,7 @@ function file(req: IncomingMessage, res: ServerResponse, u: URL) {
   if (/^city\/past\/[^/]+\//.test(rel)) return past(res, rel);
   if (/^city\/tours\/(audio|img)\//.test(rel)) return tourMedia(res, rel);
   if (/^city\/wiki\//.test(rel)) return wiki(req, res, rel);
+  if (/^city\/ghosts\/[a-z0-9-]{1,40}\.jpg$/.test(rel)) return ghostPicture(res, rel);
   for (const root of city ? [PUB] : [DIST]) for (const enc of ['gzip', ''] as const) {
     const f = join(root, rel), p = enc ? f + '.gz' : f; if (!p.startsWith(root)) continue; const st = stat(p); if (!st) continue;
     const tag = `"${st.size.toString(36)}-${Math.round(st.mtimeMs).toString(36)}"`, versioned = rel.startsWith('assets/') || (city && u.searchParams.has('v'));
@@ -280,6 +281,22 @@ async function tourMedia(res: ServerResponse, rel: string) {
  * and picture file); for one of those this fetches the article's opening words with the picture's maker and licence
  * (<id>.json), or the picture itself at a modest size (<id>.jpg). Each is asked for when a card is opened and kept a day.
  */
+/** A picture from Wikimedia Commons by its file name, at a modest size, kept a month by whoever asked. */
+async function commonsPicture(res: ServerResponse, file: string | null | undefined) {
+  if (!file) { res.writeHead(404, { 'cache-control': 'public, max-age=86400' }).end(); return; }
+  const out = await relay.run(async () => { const r = await fetch('https://commons.wikimedia.org/wiki/Special:FilePath/' + encodeURIComponent(file) + '?width=640', { signal: AbortSignal.timeout(15000), headers: { 'user-agent': userAgent() }, redirect: 'follow' }); if (!r.ok) return null; const b = Buffer.from(await r.arrayBuffer()), type = b[0] === 0x89 && b[1] === 0x50 ? 'image/png' : b[0] === 0xff && b[1] === 0xd8 ? 'image/jpeg' : ''; return type && b.length <= 4e6 ? { type, b } : null; });
+  if (!out) { res.writeHead(404, { 'cache-control': 'public, max-age=3600' }).end(); return; }
+  res.writeHead(200, { 'content-type': out.type, 'content-length': String(out.b.length), 'cache-control': 'public, max-age=2592000', 'x-content-type-options': 'nosniff' }).end(out.b);
+}
+/**
+ * The picture of a building that is gone, /city/ghosts/<id>.jpg: the list a city bakes (ghosts/meta.json) names its file on
+ * Wikimedia Commons, and only a picture whose maker and licence the bake could read (p) is passed on.
+ */
+let ghostPics: Map<string, string> | undefined;
+async function ghostPicture(res: ServerResponse, rel: string) {
+  if (!ghostPics) { ghostPics = new Map(); try { for (const g of JSON.parse(readFileSync(join(tilesDir(), 'ghosts/meta.json'), 'utf8')).models) if (typeof g.f === 'string' && g.p) ghostPics.set(String(g.id), g.f); } catch { /* this city has none */ } }
+  try { await commonsPicture(res, ghostPics.get(/^city\/ghosts\/([a-z0-9-]{1,40})\.jpg$/.exec(rel)![1])); } catch { res.writeHead(502, { 'cache-control': 'no-store' }).end(); }
+}
 let wikiList: Map<string, [string | null, string | null]> | undefined; const wikiKept = new Map<string, { t: number; v: any }>();
 async function wiki(req: IncomingMessage, res: ServerResponse, rel: string) {
   if (!wikiList) { try { wikiList = new Map(Object.entries(JSON.parse(readFileSync(join(tilesDir(), 'r/wiki.json'), 'utf8')))); } catch { wikiList = new Map(); } }
@@ -287,12 +304,7 @@ async function wiki(req: IncomingMessage, res: ServerResponse, rel: string) {
   if (!m || !it) { res.writeHead(404, { 'cache-control': 'public, max-age=3600' }).end(); return; }
   const [title, file] = it, get = (u: string) => fetch(u, { signal: AbortSignal.timeout(15000), headers: { 'user-agent': userAgent(), accept: 'application/json' }, redirect: 'follow' });
   try {
-    if (m[2] === 'jpg') {
-      if (!file) { res.writeHead(404, { 'cache-control': 'public, max-age=86400' }).end(); return; }
-      const out = await relay.run(async () => { const r = await get('https://commons.wikimedia.org/wiki/Special:FilePath/' + encodeURIComponent(file) + '?width=640'); if (!r.ok) return null; const b = Buffer.from(await r.arrayBuffer()), type = b[0] === 0x89 && b[1] === 0x50 ? 'image/png' : b[0] === 0xff && b[1] === 0xd8 ? 'image/jpeg' : ''; return type && b.length <= 4e6 ? { type, b } : null; });
-      if (!out) { res.writeHead(404, { 'cache-control': 'public, max-age=3600' }).end(); return; }
-      res.writeHead(200, { 'content-type': out.type, 'content-length': String(out.b.length), 'cache-control': 'public, max-age=2592000', 'x-content-type-options': 'nosniff' }).end(out.b); return;
-    }
+    if (m[2] === 'jpg') return await commonsPicture(res, file);
     let k = wikiKept.get(m[1]);
     if (!k || Date.now() - k.t > 864e5) {
       const v: any = { name: title ?? null, text: null, about: null, url: null, picture: !!file, by: null, licence: null, page: file ? 'https://commons.wikimedia.org/wiki/File:' + encodeURIComponent(file.replace(/ /g, '_')) : null };

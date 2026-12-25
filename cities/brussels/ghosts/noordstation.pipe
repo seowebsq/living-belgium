@@ -1,0 +1,26 @@
+# The first North Station on the Rogierplein (François Coppens, 1841-1846, finished 1863; pulled down 1955), for
+# the Brussels ghosts:   bob eval -q --out noordstation.stl noordstation.pipe
+# x east, y north, z up, metres; the origin is the middle of the front on the square, on its pavement. A U: the front
+# between two taller corner pavilions, a long wing down either side, and the glazed hall over the tracks between them.
+# It is drawn as postcards of 1900 to 1930 show it, with the steep pavilion roofs of the 1860s.
+# No source states a size. The plan is taken from the map of 1858 (Huvenne) laid on today's streets: a front of about
+# 57 m, wings of about 105 m. The heights are counted on a postcard of 1907 against that front, good to a tenth.
+th = -22                         # the frame the parts are drawn in: x along the front, y down the tracks, north-north-east
+def rect(x0, x1, y0, y1) = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+# the front: nine arched bays between pilasters on two floors, a balustrade, the clock under two lions
+_bays = [(-16.75 + 3.72 * i, -0.2, 0) for i in range(10)]
+_front = join(box(33.5, 11, 14.5, z0=0, at=(0, 5.5, 0)), [box(0.6, 0.5, 14.5, z0=0, at=_bays), box(33.5, 0.5, 0.5, z0=6.3, at=(0, -0.2, 0)),
+  box(33.5, 0.5, 1.5, z0=14.5, at=(0, 0.2, 0)), box(4.2, 0.9, 2.4, z0=16, at=(0, 0.3, 0)), cone(1.6, 0.2, 1.1, z0=18.4, segs=4, at=(0, 0.3, 0)),
+  box(12, 3.2, 0.3, z0=4.6, at=(0, -1.6, 0))])                                              # and the glazed canopy before the doors
+# the corner pavilions: three floors, and a steep roof cut off flat with iron cresting round the top
+def pav(s) = join(extrude2d(rect(s * 22.5 - 5.75, s * 22.5 + 5.75, -0.8, 11.7), z0=0, z1=19), [
+  loft([(19, rect(s * 22.5 - 5.75, s * 22.5 + 5.75, -0.8, 11.7)), (25.5, rect(s * 22.5 - 2.6, s * 22.5 + 2.6, 2.8, 8.1))]),
+  box(0.15, 0.15, 1.5, z0=25.5, at=[(s * 22.5 + a * 2.5, 5.45 + b * 2.55, 0) for a in (-1, 1) for b in (-1, 1)]),
+  box(5.2, 0.12, 0.12, z0=26.9, at=[(s * 22.5, 5.45 - 2.55, 0), (s * 22.5, 5.45 + 2.55, 0)]), box(0.12, 5.3, 0.12, z0=26.9, at=[(s * 22.5 - 2.5, 5.45, 0), (s * 22.5 + 2.5, 5.45, 0)])])
+# the wings along rue du Progrès and rue de Brabant
+def wing(s) = join(extrude2d(rect(s * 23 - 5.25, s * 23 + 5.25, 11.7, 105), z0=0, z1=12), [
+  loft([(12, rect(s * 23 - 5.25, s * 23 + 5.25, 11.7, 105)), (14.2, rect(s * 23 - 0.3, s * 23 + 0.3, 14, 102.5))])])
+# the hall over the tracks: one low arch of iron and glass from wing to wing, as the photograph of 1889 shows it
+_hall = ((cyl(17.75, 95, axis=y, segs=28) * box(35.5, 95, 17.75, z0=0)) | scale(1, 1, 0.5) | move(0, 58.5, 10)) + box(35.5, 95, 0.4, z0=9.8, at=(0, 58.5, 0))
+_posts = box(0.4, 0.4, 10, z0=0, at=[(s * 17.5, 14 + 9.3 * i, 0) for s in (-1, 1) for i in range(11)])
+noordstation = join(_front, [pav(-1), pav(1), wing(-1), wing(1), _hall, _posts]) | rot(0, 0, th)

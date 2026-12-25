@@ -706,5 +706,30 @@
   "limitations": "Only buildings with a name of their own are stops, so a street of fine unnamed houses is passed by. The loop is drawn and measured stop to stop as the crow flies, with a third added for the streets: its minutes and metres are estimates. English visitors read the Dutch texts.",
   "adapter": "cities/brussels/bake/heritage.py",
   "activation": "none: part of the bake"
+ },
+ {
+  "id": "ghosts",
+  "name": "Buildings that are gone, drawn by hand where they stood",
+  "provider": "Brussel Vroeger (the forms); Wikimedia Commons (the pictures)",
+  "category": "geodata",
+  "docs": "https://github.com/Bndrwe/bob",
+  "endpoint": null,
+  "dataType": "A form for each building, written by hand as a Bob script (cities/brussels/ghosts/<id>.pipe) from old photographs, maps and published plans, with a text and a picture from Wikimedia Commons",
+  "coverage": "Six buildings in and round the centre of Brussels: the Halles centrales, the Maison du Peuple, the central post office on the Muntplein, the first North Station, the second South Station and the Arrow of Expo 58",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "none: the forms are in this repository; a picture is asked of Wikimedia Commons when a card is opened and kept a month",
+  "updateFrequency": "does not change",
+  "observedLatency": null,
+  "license": "The forms and texts are this site's own. Each picture is in the public domain or freely licensed, as its page on Wikimedia Commons states; its maker and licence are read at the bake and shown under it, and a picture whose credit cannot be read is not shown.",
+  "class": "static",
+  "status": "baked",
+  "tested": {
+   "at": "2026-12-26",
+   "result": "Six forms, 3,549 corners and 6,090 triangles together, 112 kB. Each was looked at in the running map on its site: the Halles on the Brucity block, the Maison du Peuple by the round square, the post office on the Centre Monnaie block, the North Station under the Rogier Tower, the South Station over the junction's tracks, the Arrow on the Trade Mart. All six have a picture whose maker and licence Commons gave. Where the sites could not be checked: the Region's air photographs of 1930 to 1961 were not to be had (its picture server answered 503), so the footprints rest on old maps, a published plan and today's plots, and the Arrow's place is known to some 40 m only."
+  },
+  "limitations": "Reconstructions, not surveys. Where a source states a size it is used; the rest is taken from old photographs and maps and from today's plots, and is good to a metre or two at best: each .pipe says which is which. A building stands on today's ground under its middle, which is not the ground of its day. They are drawn through today's city and take no light.",
+  "adapter": "tools/bake/ghosts.py",
+  "activation": "none: part of the bake"
  }
 ]

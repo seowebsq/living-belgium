@@ -46,6 +46,8 @@ I="$G/misc/irismonument.json"
 [ -s "$I" ] && "$PY" cities/brussels/bake/heritage.py "$G" "$OUT"
 # café terraces and how high the roofs stand round each, for "terraces in the sun"
 "$PY" tools/bake/terraces.py "$G" "$OUT"
+# buildings that are gone, drawn by hand (cities/brussels/ghosts.json and ghosts/): their forms, and their outlines as a layer
+"$PY" tools/bake/ghosts.py "$G" "$OUT"
 # who or what the streets are named after, for a street's card and as three layers; after the overlays, whose list it adds to
 "$PY" tools/bake/streetnames.py "$G" "$OUT"
 # the memorial stones in the pavements, as a list in the city's own folder (city.json feeds)

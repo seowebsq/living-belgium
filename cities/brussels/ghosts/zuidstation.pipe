@@ -1,0 +1,33 @@
+# The second South Station on the Grondwetplein (Auguste Payen, 1864-1869; closed and pulled down 1949), for the
+# Brussels ghosts:   bob eval -q --out zuidstation.stl zuidstation.pipe
+# x east, y north, z up, metres; the origin is the middle of the triumphal arch's front, on the pavement. A long low
+# front with a pavilion at either end, the arch standing out before its middle under a winged chariot, and behind it
+# the hall of iron and glass over the tracks, drawn with the five gabled naves it had from about 1905.
+# No source states a size. The front (about 90 m) is counted on postcards against the people at the arch and fits
+# between avenue Fonsny and the old rue de France; the heights come from the same cards, good to a tenth. The length
+# of the hall is the weakest number here: 120 m, where the cards show at least 80.
+th = -39                         # the frame the parts are drawn in: x along the front, y forward to the square, north-east
+def rect(x0, x1, y0, y1) = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+# the arch: three openings between four columns on pedestals, the attic with its clock and four figures, the stepped
+# base and on it the woman with the torch on her winged chariot
+_gate = box(21.5, 8, 14.5, z0=0, at=(0, -4, 0))
+  | cut(box(6, 10, 8.5, z0=-0.1, at=(0, -4, 0))) | cut(cyl(3, 10, axis=y, segs=20) | move(0, -4, 8.4))
+  | cut(box(3.6, 10, 5.2, z0=-0.1, at=[(-7.6, -4, 0), (7.6, -4, 0)])) | cut(cyl(1.8, 10, axis=y, segs=14, at=[(-7.6, -4, 5.1), (7.6, -4, 5.1)]))
+_cols = [(a, 0.7, 0) for a in (-9.9, -4.4, 4.4, 9.9)]
+_arch = join(_gate, [box(1.5, 1.5, 3.6, z0=0, at=_cols), cyl(0.5, 10, z0=3.6, segs=10, at=_cols), box(21.9, 9.4, 0.9, z0=13.6, at=(0, -3.7, 0)),
+  box(21.5, 8, 4.8, z0=14.5, at=(0, -4, 0)), cyl(1.15, 0.4, axis=y, segs=20, at=(0, 0.1, 17)), box(0.7, 0.7, 2.7, z0=19.3, at=[(a, -0.6, 0) for a in (-9.9, -4.4, 4.4, 9.9)]),
+  box(12, 6, 0.8, z0=19.3, at=(0, -4, 0)), box(8.5, 4.6, 0.7, z0=20.1, at=(0, -4, 0)),
+  box(2.2, 1.3, 1.1, z0=20.8, at=(0, -4, 0)), cyl(0.7, 0.25, axis=x, segs=12, at=[(-1.2, -4, 21.5), (1.2, -4, 21.5)]),
+  extrude2d([(0, 0), (2.9, 2.6), (2.6, 3.2), (0, 1.2)], 0.15) | rot(90, 0, 0) | move(0.3, -4.3, 21.8), extrude2d([(0, 0), (-2.9, 2.6), (-2.6, 3.2), (0, 1.2)], 0.15) | rot(90, 0, 0) | move(-0.3, -4.3, 21.8),
+  cyl(0.32, 3.1, z0=21.9, segs=8, at=(0, -3.7, 0)), tube([(0.2, -3.7, 24.6), (0.9, -3.5, 26.5)], r=0.1)])
+# the front on either side of it: three arched bays between pilasters, then a pavilion with four free columns
+def front(s) = join(extrude2d(rect(s * 10.75, s * 27.75, -19, -6), z0=0, z1=9), [extrude2d(rect(s * 27.75, s * 44.75, -19, -5), z0=0, z1=9.4),
+  box(17, 0.4, 1.4, z0=9, at=(s * 19.25, -6.2, 0)), box(17, 0.4, 1.4, z0=9.4, at=(s * 36.25, -5.2, 0)),
+  box(0.6, 0.5, 9, z0=0, at=[(s * (10.75 + 5.67 * i), -5.8, 0) for i in range(4)]),
+  box(1.2, 1.2, 2.4, z0=0, at=[(s * (29.8 + 4.3 * i), -4.2, 0) for i in range(4)]), cyl(0.4, 6.4, z0=2.4, segs=8, at=[(s * (29.8 + 4.3 * i), -4.2, 0) for i in range(4)]),
+  box(15.4, 1.6, 0.6, z0=8.8, at=(s * 36.25, -4.4, 0))])
+# the hall over the tracks, nave beside nave, each with its gable to the square; a low wing down either side
+_nave = extrude2d([(-8.2, 0), (8.2, 0), (8.2, 14.5), (0, 19), (-8.2, 14.5)], 120) | rot(90, 0, 0) | move(0, -19, 0)
+_hall = join(_nave, [_nave | move(-32.8, 0, 0), _nave | move(-16.4, 0, 0), _nave | move(16.4, 0, 0), _nave | move(32.8, 0, 0),
+  cone(0.3, 0.03, 1.6, z0=19, segs=6, at=[(16.4 * i, -19.3, 0) for i in range(-2, 3)]), box(8, 120, 9, z0=0, at=[(-41, -79, 0), (41, -79, 0)])])
+zuidstation = join(_arch, [front(-1), front(1), _hall]) | rot(0, 0, th)

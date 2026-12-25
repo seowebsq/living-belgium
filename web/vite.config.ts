@@ -31,7 +31,7 @@ const city: Plugin = {
     // the baked tiles, kept gzipped on disk
     s.middlewares.use('/city', (req, res, next) => {
       // what the server fetches from its makers on request is left to it (the proxy below)
-      if (/^\/(past\/[^/]+\/|tours\/(audio|img)\/|wiki\/)/.test(req.url ?? '')) return next();
+      if (/^\/(past\/[^/]+\/|tours\/(audio|img)\/|wiki\/|ghosts\/[^/]+\.jpg)/.test(req.url ?? '')) return next();
       const p = join(tiles, (req.url ?? '').split('?')[0]);
       const z = p + '.gz';
       if (existsSync(z)) { res.setHeader('content-encoding', 'gzip'); res.setHeader('content-type', 'application/octet-stream'); createReadStream(z).pipe(res); }
@@ -55,6 +55,6 @@ export default defineConfig({
   publicDir: join(root, 'static'),
   // the live city, and the same city as a plain list (nearby.html) for devices and readers the 3D scene does not suit
   build: { outDir: out, emptyOutDir: true, target: 'es2022', chunkSizeWarningLimit: 1200, rolldownOptions: { input: { index: join(root, 'index.html'), nearby: join(root, 'nearby.html'), screen: join(root, 'screen.html') } } },
-  server: { port: 5173, host: true, proxy: { '/api': API, '^/city/(past/[^/]+/|tours/(audio|img)/|wiki/)': API } },
+  server: { port: 5173, host: true, proxy: { '/api': API, '^/city/(past/[^/]+/|tours/(audio|img)/|wiki/|ghosts/[^/]+\\.jpg)': API } },
   plugins: [city],
 });

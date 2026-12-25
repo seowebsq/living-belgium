@@ -1,0 +1,178 @@
+{
+  "langs": [
+    "nl",
+    "fr",
+    "en"
+  ],
+  "layer": "Verdwenen gebouwen",
+  "credit": "met de hand getekend naar oude foto's en plannen",
+  "note": [
+    "De vorm is met de hand getekend naar oude foto's, kaarten en plannen. Plaats en maten zijn bij benadering.",
+    "La forme est dessinée à la main d'après des photos, cartes et plans anciens. L'emplacement et les dimensions sont approximatifs.",
+    "The form is drawn by hand from old photographs, maps and plans. Its place and sizes are approximate."
+  ],
+  "models": [
+    {
+      "id": "hallen",
+      "at": [
+        4.34999,
+        50.85011
+      ],
+      "years": [
+        1874,
+        1957
+      ],
+      "picture": "Centrale Hallen-Halles centrales (foto).jpeg",
+      "names": [
+        "Centrale Hallen",
+        "Halles centrales",
+        "Central Halls"
+      ],
+      "texts": [
+        "De grote overdekte markt van Brussel: twee hallen van ijzer en glas, verbonden door een overdekte straat met aan elk eind een monumentale boog. Ze werden in 1872-1874 gebouwd naar ontwerp van Léon Suys en Edmond Le Graive, op de pas overwelfde Zenne. De noordelijke hal werd later ijsbaan (Pôle Nord) en variététheater (Palais d'Été). Tussen 1956 en 1963 gingen ze tegen de vlakte voor Parking 58; sinds 2022 staat hier Brucity.",
+        "Le grand marché couvert de Bruxelles : deux halles de fer et de verre, reliées par une rue couverte fermée à chaque bout par un arc monumental. Elles furent bâties en 1872-1874 sur les plans de Léon Suys et Edmond Le Graive, sur la Senne tout juste voûtée. La halle nord devint plus tard patinoire (Pôle Nord) puis music-hall (Palais d'Été). Elles furent démolies entre 1956 et 1963 pour le Parking 58 ; depuis 2022, Brucity occupe le site.",
+        "The great covered market of Brussels: two halls of iron and glass, joined by a covered street with a monumental arch at either end. They were built in 1872-1874 to designs by Léon Suys and Edmond Le Graive, on the newly vaulted Senne. The north hall later became an ice rink (Pôle Nord) and a music hall (Palais d'Été). They were pulled down between 1956 and 1963 for the Parking 58 car park; Brucity has stood here since 2022."
+      ],
+      "pages": [
+        "https://nl.wikipedia.org/wiki/Centrale_Hallen",
+        "https://monument.heritage.brussels/fr/Bruxelles_Pentagone/Rue_des_Halles/10003077",
+        "https://nl.wikipedia.org/wiki/Centrale_Hallen"
+      ]
+    },
+    {
+      "id": "volkshuis",
+      "at": [
+        4.35283,
+        50.84143
+      ],
+      "years": [
+        1899,
+        1965
+      ],
+      "picture": "Maison du Peuple of the P.O.B. (Belgian Workers Party) (destroyed, Brussels), exterior 3 (cropped).jpg",
+      "names": [
+        "Volkshuis",
+        "Maison du Peuple",
+        "Maison du Peuple (People's House)"
+      ],
+      "texts": [
+        "Het Volkshuis van Victor Horta, in 1896-1899 gebouwd voor de Belgische Werkliedenpartij op een schuin, wigvormig perceel aan het ronde pleintje. Achter de gebogen gevel van ijzer en glas lagen winkels, een groot café, kantoren en helemaal bovenaan een feestzaal voor zo'n 1.500 mensen. In 1965 werd het ondanks internationaal protest gesloopt; in de plaats kwam de Blatontoren. De onderdelen werden genummerd en opgeslagen, maar het gebouw is nooit heropgebouwd.",
+        "La Maison du Peuple de Victor Horta, bâtie en 1896-1899 pour le Parti ouvrier belge sur une parcelle en pente et en coin, au bord de la petite place ronde. Derrière sa façade courbe de fer et de verre se trouvaient des magasins, un grand café, des bureaux et, tout en haut, une salle des fêtes d'environ 1 500 places. Elle fut démolie en 1965 malgré des protestations internationales et remplacée par la tour Blaton. Ses éléments furent numérotés et entreposés, mais elle n'a jamais été remontée.",
+        "Victor Horta's Maison du Peuple, built in 1896-1899 for the Belgian Workers' Party on a sloping, wedge-shaped plot by the small round square. Behind its curved front of iron and glass were shops, a large café, offices and, at the very top, a hall for some 1,500 people. It was pulled down in 1965 despite international protest and replaced by the Blaton tower. Its parts were numbered and stored, but it was never rebuilt."
+      ],
+      "pages": [
+        "https://nl.wikipedia.org/wiki/Volkshuis_Brussel",
+        "https://fr.wikipedia.org/wiki/Maison_du_Peuple_(Bruxelles)",
+        "https://en.wikipedia.org/wiki/Maison_du_Peuple,_Brussels"
+      ]
+    },
+    {
+      "id": "postkantoor",
+      "at": [
+        4.35319,
+        50.85009
+      ],
+      "years": [
+        1892,
+        1966
+      ],
+      "picture": "Bruxelles. Hôtel des Postes (07), GP120407.jpg",
+      "names": [
+        "Hoofdpostkantoor (Muntplein)",
+        "Hôtel des Postes et Télégraphes",
+        "Central Post Office (Place de la Monnaie)"
+      ],
+      "texts": [
+        "Het hoofdpostkantoor van Brussel, een eclectisch paleis van Louis De Curte tegenover de Muntschouwburg, ingehuldigd op 20 november 1892. De voorgevel was 110 meter lang, met reuzenzuilen, een klok tussen twee kariatiden en beeldengroepen van de Post en de Telegraaf. Erachter lagen binnenhoven en een lokettenzaal onder glas. In 1965-1966 werd het gesloopt voor het Muntcentrum, het administratief centrum van de stad.",
+        "La grande poste de Bruxelles, palais éclectique de Louis De Curte face au Théâtre de la Monnaie, inauguré le 20 novembre 1892. Sa façade longue de 110 mètres portait un ordre colossal, une horloge entre deux cariatides et des groupes sculptés figurant la Poste et le Télégraphe. Derrière s'ouvraient des cours intérieures et une salle des guichets sous verrière. Il fut démoli en 1965-1966 pour le Centre Monnaie, le centre administratif de la Ville.",
+        "The central post office of Brussels, an eclectic palace by Louis De Curte facing the opera house, inaugurated on 20 November 1892. Its front was 110 metres long, with giant columns, a clock between two caryatids and sculpture groups of the Post and the Telegraph. Behind it lay inner courts and a counter hall under glass. It was pulled down in 1965-1966 for the Centre Monnaie, the city's administrative centre."
+      ],
+      "pages": [
+        "https://fr.wikipedia.org/wiki/H%C3%B4tel_des_Postes_et_T%C3%A9l%C3%A9graphes_de_Bruxelles",
+        "https://fr.wikipedia.org/wiki/H%C3%B4tel_des_Postes_et_T%C3%A9l%C3%A9graphes_de_Bruxelles",
+        "https://fr.wikipedia.org/wiki/H%C3%B4tel_des_Postes_et_T%C3%A9l%C3%A9graphes_de_Bruxelles"
+      ]
+    },
+    {
+      "id": "noordstation",
+      "at": [
+        4.35903,
+        50.8562
+      ],
+      "years": [
+        1846,
+        1955
+      ],
+      "picture": "Brussel Nord 1907.jpg",
+      "names": [
+        "Noordstation (Rogierplein)",
+        "Gare du Nord (place Rogier)",
+        "North Station (Place Rogier)"
+      ],
+      "texts": [
+        "Het eerste Noordstation van Brussel, een kopstation van François Coppens dat vanaf 1846 het Rogierplein afsloot. De gevel had negen bogen op twee verdiepingen, een klok onder twee leeuwen en twee hoge hoekpaviljoenen; daarachter liepen twee lange vleugels langs een hal van ijzer en glas boven de sporen. Met de Noord-Zuidverbinding kwam in 1952 het huidige station, een eind noordelijker. Het oude werd in 1955 gesloopt; nu staat hier de Rogiertoren.",
+        "La première gare du Nord de Bruxelles, gare terminus de François Coppens qui fermait la place Rogier à partir de 1846. Sa façade comptait neuf arcades sur deux niveaux, une horloge sous deux lions et deux hauts pavillons d'angle ; derrière, deux longues ailes encadraient une halle de fer et de verre au-dessus des voies. Avec la Jonction Nord-Midi, la gare actuelle ouvrit en 1952, plus au nord. L'ancienne fut démolie en 1955 ; la tour Rogier occupe aujourd'hui le site.",
+        "The first Brussels North Station, a terminus by François Coppens that closed the head of Place Rogier from 1846. Its front had nine arches on two floors, a clock under two lions and two tall corner pavilions; behind it two long wings ran along a hall of iron and glass over the tracks. With the North-South junction the present station opened in 1952, further north. The old one was pulled down in 1955; the Rogier Tower stands here now."
+      ],
+      "pages": [
+        "https://nl.wikipedia.org/wiki/Station_Brussel-Noord",
+        "https://fr.wikipedia.org/wiki/Gare_de_Bruxelles-Nord",
+        "https://en.wikipedia.org/wiki/Brussels-North_railway_station"
+      ]
+    },
+    {
+      "id": "zuidstation",
+      "at": [
+        4.33914,
+        50.83766
+      ],
+      "years": [
+        1869,
+        1949
+      ],
+      "picture": "Bruxelles Midi 1920s.jpg",
+      "names": [
+        "Zuidstation (Grondwetplein)",
+        "Gare du Midi (place de la Constitution)",
+        "South Station (Place de la Constitution)"
+      ],
+      "texts": [
+        "Het tweede Zuidstation van Brussel, van architect Auguste Payen, geopend op 6 november 1869. Vóór de lange lage gevel stond een triomfboog met vier Corinthische zuilen; daarbovenop kwam in 1880 de beeldengroep van Louis Samain, een vrouw met een toorts op een gevleugelde wagen. Achter de gevel overspande een hal van ijzer en glas de sporen. Het kopstation stond de Noord-Zuidverbinding in de weg: het ging in 1949 dicht en werd gesloopt. Het spoorviaduct loopt nu over de plek; het huidige station ligt zo'n 150 meter verder.",
+        "La deuxième gare du Midi de Bruxelles, œuvre de l'architecte Auguste Payen, inaugurée le 6 novembre 1869. Devant sa longue façade basse se dressait un arc de triomphe à quatre colonnes corinthiennes, couronné en 1880 par le groupe de Louis Samain : une femme tenant un flambeau sur un char ailé. Derrière, une halle de fer et de verre couvrait les voies. Gare terminus placée sur le tracé de la Jonction Nord-Midi, elle fut fermée et démolie en 1949. Le viaduc ferroviaire passe aujourd'hui sur le site ; la gare actuelle se trouve environ 150 mètres plus loin.",
+        "The second Brussels South Station, by the architect Auguste Payen, opened on 6 November 1869. Before its long low front stood a triumphal arch with four Corinthian columns, crowned in 1880 by Louis Samain's group of a woman with a torch on a winged chariot. Behind it a hall of iron and glass spanned the tracks. A terminus standing in the path of the North-South junction, it was closed and pulled down in 1949. The railway viaduct now crosses the site; the present station lies some 150 metres further on."
+      ],
+      "pages": [
+        "https://nl.wikipedia.org/wiki/Station_Brussel-Zuid",
+        "https://fr.wikipedia.org/wiki/Gare_de_Bruxelles-Midi",
+        "https://en.wikipedia.org/wiki/Brussels-South_railway_station"
+      ]
+    },
+    {
+      "id": "pijl",
+      "at": [
+        4.3424,
+        50.8978
+      ],
+      "years": [
+        1958,
+        1970
+      ],
+      "picture": "Expo58 Belgie kaart A.jpg",
+      "names": [
+        "De Pijl van de Burgerlijke Bouwkunde (Expo 58)",
+        "La Flèche du Génie civil (Expo 58)",
+        "The Arrow of Civil Engineering (Expo 58)"
+      ],
+      "texts": [
+        "Het paviljoen van de burgerlijke bouwkunde op Expo 58: een pijl van gewapend beton die 80 meter ver uitkraagde, met de punt zo'n 35 meter boven de grond, in evenwicht gehouden door een driehoekige hal onder een dunne schaal. Eronder hing een voetgangersbrug boven een reliëfkaart van België op schaal 1:3500. Het was een ontwerp van ingenieur André Paduart, architect Jean Van Doosselaere en beeldhouwer Jacques Moeschal. De Pijl werd niet onderhouden en is in 1970 opgeblazen. Waar hij precies stond is maar op enkele tientallen meters na bekend.",
+        "Le pavillon du génie civil à l'Expo 58 : une flèche de béton armé en porte-à-faux sur 80 mètres, la pointe à quelque 35 mètres du sol, équilibrée par une salle triangulaire sous un voile mince. Une passerelle y était suspendue au-dessus d'une carte en relief de la Belgique au 1/3500. L'ouvrage est dû à l'ingénieur André Paduart, à l'architecte Jean Van Doosselaere et au sculpteur Jacques Moeschal. Faute d'entretien, la Flèche fut dynamitée en 1970. Son emplacement exact n'est connu qu'à quelques dizaines de mètres près.",
+        "The civil engineering pavilion of Expo 58: an arrow of reinforced concrete reaching out 80 metres, its tip some 35 metres above the ground, balanced by a triangular hall under a thin shell. A footbridge hung beneath it over a relief map of Belgium at 1:3500. It was designed by the engineer André Paduart, the architect Jean Van Doosselaere and the sculptor Jacques Moeschal. Left unmaintained, the Arrow was blown up in 1970. Where exactly it stood is known only to within a few tens of metres."
+      ],
+      "pages": [
+        "https://nl.wikipedia.org/wiki/De_pijl_(bouwwerk)",
+        "https://atomium.be/expo58",
+        "https://atomium.be/expo58"
+      ]
+    }
+  ]
+}

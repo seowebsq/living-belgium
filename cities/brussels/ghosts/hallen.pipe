@@ -1,0 +1,27 @@
+# The Halles Centrales (1872-1874, Léon Suys and Edmond Le Graive; gone 1956-1963), for the Brussels ghosts:
+#   bob eval -q --out hallen.stl hallen.pipe
+# x east, y north, z up, metres; the origin is the middle of the block between rue des Halles and rue de la Vierge
+# Noire, where the covered street crossed it. Two iron halls end to end, each a low outer aisle round a raised nave,
+# joined by a covered street with a monumental arch at either end.
+# Stated in the sources: 5,000 m2 for the two halls together and a covered street 12 m wide. Everything else is taken
+# from today's block (162 x 31 m, its long side on a bearing of 33 degrees) and from photographs of 1874 and about
+# 1900, scaled on that 12 m: heights are good to a metre or two, not more.
+th = -33                         # the frame the parts are drawn in: y along the block, north-north-east
+L = 73; W = 31; gap = 15.5       # a hall, and the space between the two
+cy = gap / 2 + L / 2             # a hall's middle, from the covered street
+def rect(w, l, y) = [(-w / 2, y - l / 2), (w / 2, y - l / 2), (w / 2, y + l / 2), (-w / 2, y + l / 2)]
+def hall(y) = join(box(W, L, 9.5, z0=0, at=(0, y, 0)), [
+  loft([(9.5, rect(W, L, y)), (12, rect(17.4, 60.4, y))]),                    # the lean-to roofs of the aisles, all round
+  box(17, 60, 4.5, z0=12, at=(0, y, 0)),                                      # the nave's wall of windows
+  loft([(16.5, rect(17.6, 60.6, y)), (19.5, rect(0.6, 44, y))]),              # its low hipped roof
+  box(0.5, 0.7, 9.9, z0=0, at=[(s * (W / 2 + 0.15), y - L / 2 + 6.08 * i, 0) for s in (-1, 1) for i in range(1, 12)]),   # the piers between the bays
+  box(6.5, 6.5, 10.3, z0=0, at=[(s * (W / 2 - 2.95), y + t * (L / 2 - 2.95), 0) for s in (-1, 1) for t in (-1, 1)]),      # the wider bay at each corner
+  box(3.4, 1.1, 1.2, z0=10.3, at=[(s * (W / 2 - 2.95), y + t * (L / 2 - 2.95), 0) for s in (-1, 1) for t in (-1, 1)])])   # and the figures lying on it
+# the arch at either end of the covered street: two piers with a statue each, a round arch of 12 m, a low pediment
+def arch(px) = join(box(2, 1.75, 15, z0=0, at=[(px, -6.9, 0), (px, 6.9, 0)]), [
+  (box(2, 15.5, 6.2, z0=9.3, at=(px, 0, 0)) - (cyl(6, 4, axis=x, segs=24) | move(px, 0, 9.3))),
+  extrude2d([(-7.75, 0), (7.75, 0), (0, 2.5)], 2) | rot(90, 0, 90) | move(px - 1, 0, 15.5),
+  box(0.8, 0.8, 2, z0=15, at=[(px, -6.9, 0), (px, 6.9, 0)]), cone(0.5, 0.05, 2, z0=18, segs=6, at=(px, 0, 0))])
+# the glazed roof over the street between them
+_street = extrude2d([(-6.2, 0), (6.2, 0), (0, 2.5)], 27) | rot(90, 0, 90) | move(-13.5, 0, 13)
+hallen = join(hall(cy), [hall(-cy), arch(W / 2 - 1), arch(-W / 2 + 1), _street]) | rot(0, 0, th)

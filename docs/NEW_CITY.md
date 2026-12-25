@@ -167,7 +167,7 @@ Then add your city to [Living World](https://world.pja.fyi): send a pull request
 
 ## 9. Layers beside the tiles (optional)
 
-Nine small layers can sit beside a city's tiles. The engine shows whichever exist, and none is required. Boston makes the first
+Ten small layers can sit beside a city's tiles. The engine shows whichever exist, and none is required. Boston makes the first
 six in the last steps of its bake; copy and adapt its scripts.
 
 | Layer | Files | What the engine does | Boston's script |
@@ -181,8 +181,9 @@ six in the last steps of its bake; copy and adapt its scripts.
 | Street names | `names/streets.json.gz`, three overlays | A street's card says who or what it is named after; three layers colour the streets named after a woman, a man, anything else | `tools/bake/streetnames.py` (any city: OpenStreetMap and Wikidata) |
 | Terraces in the sun | `sun/terraces.json.gz` | A layer of café terraces, gold where the sun of the hour the light shows clears the roofs and grey where it does not; a card says until or from when | `tools/bake/terraces.py` (any city: OpenStreetMap and Overture) |
 | Heritage walk | `walk/heritage.json.gz` | Under Places, a loop of 20, 40 or 60 minutes past buildings of the list from where the visitor is, told as a tour | `tools/bake/walk_list.py`, fed by the city's own step (`cities/brussels/bake/heritage.py`) |
+| Buildings that are gone | `ghosts/meta.json`, `ghosts/mesh.bin.gz`, one overlay | Draws them where they stood as pale glass, while their layer is on and in their years on the time slider; a card with a text and a picture; their names under Places | `tools/bake/ghosts.py` (any city: its own `ghosts.json` and forms made by hand with Bob) |
 
-The formats are described at the top of `web/src/live/records.ts`, `overlays.ts`, `pastmaps.ts`, `future.ts`, `tours.ts`, `streetnames.ts`, `terraces.ts` and `walk.ts`.
+The formats are described at the top of `web/src/live/records.ts`, `overlays.ts`, `pastmaps.ts`, `future.ts`, `tours.ts`, `streetnames.ts`, `terraces.ts`, `walk.ts` and `ghosts.ts`.
 An overlay may carry `moving` (lights that travel its lines, as on Brussels's tram network of 1953), and a map of the past may
 be served by area (WMS) with `{bbox}` in its address. A list of places the city keeps itself is a file in its folder,
 `feeds/<name>.geojson`, named as a feed's `url` in `city.json`. Each layer has its own

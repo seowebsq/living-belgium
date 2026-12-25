@@ -1,0 +1,34 @@
+# The central post office on the Muntplein, the Hôtel des Postes et Télégraphes (Louis De Curte, opened 1892; pulled
+# down 1965-1966), for the Brussels ghosts:   bob eval -q --out postkantoor.stl postkantoor.pipe
+# x east, y north, z up, metres; the origin is the middle of the front on the square, on its pavement. A closed block
+# round inner courts: the long front facing the opera house, two side ranges that draw together toward the boulevard,
+# a rear range, and a glazed hall behind the entrance.
+# Stated in the sources: 110 m long. Everything else is read from photographs of about 1900 and an air view of 1932,
+# and from today's streets: the depth (62 m), the seven parts of the front and every height, good to about 2 m.
+th = 57                          # the frame the parts are drawn in: x along the front, north-north-east; y into the block
+def rect(x0, x1, y0, y1) = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+def part(x0, x1, y0, top, ridge, ix) = join(extrude2d(rect(x0, x1, y0, 14), z0=0, z1=top), [      # a stretch of the front with its mansard roof
+  loft([(top, rect(x0, x1, y0, 14)), (ridge, rect(x0 + ix, x1 - ix, y0 + 4.2, 9.8))])])
+_wings = join(part(-55, -35.5, 0, 19.5, 25, 0.4), [part(35.5, 55, 0, 19.5, 25, 0.4)])              # the plain wing at either end
+_cols = join(part(-25.5, -7.5, 0, 21, 27, 0.2), [part(7.5, 25.5, 0, 21, 27, 0.2),                 # the two stretches with the giant columns
+  cyl(0.55, 13, z0=8, segs=10, at=[(s * (9.5 + 3.5 * i), -0.25, 0) for s in (-1, 1) for i in range(5)]),
+  box(18, 0.5, 1.5, z0=21, at=[(-16.5, 0.1, 0), (16.5, 0.1, 0)])])                                 # and the balustrade over them
+_pavs = join(part(-35.5, -25.5, -1, 21, 29, 2.6), [part(25.5, 35.5, -1, 21, 29, 2.6)])             # the pavilion at either end of them, under a steep roof
+# the middle: the entrance under a great arched window between paired columns, the clock in the attic under its
+# pediment, the tall roof behind and the flagpole
+_mid = join(extrude2d(rect(-7.5, 7.5, -2, 14), z0=0, z1=22.5), [
+  loft([(22.5, rect(-7.5, 7.5, -2, 14)), (31, rect(-3, 3, 4, 8))]),
+  box(11, 2.4, 4, z0=22.5, at=(0, -0.8, 0)),
+  extrude2d([(-5.5, 0), (5.5, 0), (0, 1.6)], 2.4) | rot(90, 0, 0) | move(0, 0.4, 26.5),
+  cyl(0.6, 13, z0=8, segs=10, at=[(s * a, -2.3, 0) for s in (-1, 1) for a in (4.6, 6.2)]),
+  cyl(0.12, 9, z0=31, segs=6, at=(0, 6, 0))])
+_band = box(110, 0.4, 0.6, z0=7.7, at=(0, -0.15, 0))                                               # the line over the arcaded ground floor
+# the sides, which draw together toward the boulevard, the rear, and a taller roof at each rear corner
+def side(s) = join(extrude2d([(s * 55, 0), (s * 42, 62), (s * 28, 62), (s * 41, 0)], z0=0, z1=19.5), [
+  loft([(19.5, [(s * 55, 0), (s * 42, 62), (s * 28, 62), (s * 41, 0)]), (25, [(s * 49.5, 6), (s * 37.8, 58), (s * 32.2, 58), (s * 45.5, 6)])]),
+  extrude2d(rect(s * 30 - 6, s * 30 + 6, 50, 62), z0=0, z1=21), loft([(21, rect(s * 30 - 6, s * 30 + 6, 50, 62)), (28, rect(s * 30 - 2, s * 30 + 2, 54, 58))])])
+_rear = join(extrude2d(rect(-30, 30, 48, 62), z0=0, z1=19.5), [loft([(19.5, rect(-30, 30, 48, 62)), (25, rect(-29, 29, 52.2, 57.8))])])
+# the courts: two wings across, the glazed hall on the axis of the entrance, and the chimney (its place is a guess from the air view)
+_courts = join(box(9, 34, 16, z0=0, at=[(-17, 31, 0), (17, 31, 0)]), [box(22, 15, 10, z0=0, at=(0, 24, 0)),
+  extrude2d([(-11, 0), (11, 0), (0, 3.5)], 15) | rot(90, 0, 0) | move(0, 31.5, 10), cyl(1.1, 38, z0=0, segs=10, at=(-28, 36, 0))])
+postkantoor = join(_wings, [_cols, _pavs, _mid, _band, side(-1), side(1), _rear, _courts]) | rot(0, 0, th)

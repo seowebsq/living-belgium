@@ -19,7 +19,7 @@ fi
 # Street names (names/), terraces (sun/) and the heritage walk's list (walk/) go the same way as these:
 # Building records (r/), overlays (o/), the list of past maps (past/) and the city to come (future/) are small layers beside the tiles (a
 # city may have none). They are sent whenever they differ; the server reads its files once, so if only they changed it is restarted to see them.
-NEW=; for k in r o past future years tours names sun walk; do [ ! -f "$TILES/$k/meta.json" ] && [ ! -f "$TILES/$k/maps.json" ] && [ ! -f "$TILES/$k/tours.json" ] && [ ! -f "$TILES/$k/streets.json.gz" ] && [ ! -f "$TILES/$k/terraces.json.gz" ] && [ ! -f "$TILES/$k/heritage.json.gz" ] || NEW=$NEW$(rsync -ai --no-owner --no-group --delete "$TILES/$k/" "$H:$D/web/public/city/$k/"); done
+NEW=; for k in r o past future years tours names sun walk ghosts; do [ ! -f "$TILES/$k/meta.json" ] && [ ! -f "$TILES/$k/maps.json" ] && [ ! -f "$TILES/$k/tours.json" ] && [ ! -f "$TILES/$k/streets.json.gz" ] && [ ! -f "$TILES/$k/terraces.json.gz" ] && [ ! -f "$TILES/$k/heritage.json.gz" ] || NEW=$NEW$(rsync -ai --no-owner --no-group --delete "$TILES/$k/" "$H:$D/web/public/city/$k/"); done
 WAS=$(ssh "$H" "cd $D && docker compose ps -q app 2>/dev/null" || true)
 ssh "$H" "cd $D && docker compose $PROFILE up -d --build --remove-orphans && docker image prune -f >/dev/null"
 [ -z "$NEW" ] || { echo "sent the layers beside the tiles"; [ "$WAS" != "$(ssh "$H" "cd $D && docker compose ps -q app")" ] || ssh "$H" "cd $D && docker compose restart app"; }
