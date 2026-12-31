@@ -18,6 +18,11 @@ it('reads named points from GeoJSON and nothing else', () => {
   expect(fromGeoJson(j)).toEqual([{ name: 'Fietsenstalling', lat, lon, address: 'Grote Markt', url: undefined }]);
 });
 
+it('takes who made a work and in which year, where the list says so', () => {
+  const f = (properties: object) => ({ type: 'Feature', properties: { name: 'Muur', ...properties }, geometry: { type: 'Point', coordinates: [lon, lat] } });
+  expect(fromGeoJson({ features: [f({ artist: ' Hergé ', year: '2005' }), f({ year: 'onbekend' }), f({ artist: '', year: 12 })] }).map((x) => [x.artist, x.year])).toEqual([['Hergé', 2005], [undefined, undefined], [undefined, undefined]]);
+});
+
 it('keeps each place once, inside the bounds, under its feed', () => {
   const f = (name: string, la: number, lo: number) => ({ type: 'Feature', properties: { name }, geometry: { type: 'Point', coordinates: [lo, la] } });
   const out = places('racks', 'geojson', JSON.stringify({ features: [f('Here', lat, lon), f('Here again', lat, lon), f('Far away', lat + 5, lon), f('Nowhere', NaN, lon)] }), 7);

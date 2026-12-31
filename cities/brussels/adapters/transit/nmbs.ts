@@ -18,6 +18,8 @@ import { place, type Stop } from '../../../vilvoorde/adapters/transit/_trains.ts
 const OPEN = 'https://api-management-discovery-production.azure-api.net/api', KEYED = 'https://api-management-opendata-production.azure-api.net/api', DAY = 24 * 3600e3;
 /** The stations whose departures are counted for the city's rules: Brussel-Noord and Brussel-Zuid, by the NMBS's numbers. */
 const STATIONS = ['8812005', '8814001'];
+/** The stations the delays tab gives a board of: Brussel-Noord, Brussel-Centraal and Brussel-Zuid. */
+const BOARDS = ['8812005', '8813003', '8814001'];
 
 export interface Timetable {
   /** by stop_id: a station and each of its platforms */
@@ -63,7 +65,7 @@ const hour = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Brussels', hou
 /** Where a timetable counts a day's times from: twelve hours before noon in Belgium on "20261214". */
 export function dayStart(d: string) { const noon = Date.UTC(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6, 8), 12); return noon - +hour.format(noon) * 3600e3; }
 
-/** One call of a train: `station` is the NMBS's number for it, `delayMin` the delay it leaves with, `skipped` a call that is cancelled. */
+/** One call of a train: `station` is the NMBS's number for it, `delayMin` how late it is there (the feed's delay, or where it gives none the delay the train left the call before with), `skipped` a call that is cancelled. */
 export interface Call extends Stop { station: string; delayMin: number; skipped: boolean }
 /**
  * A train's calls with the times now expected, from one trip update of the feed and the timetable. A call the feed
@@ -82,7 +84,7 @@ export function calls(u: any, tt: Timetable): Call[] {
     let arr = at(s?.arrival ?? s?.departure, r.a), dep = at(s?.departure ?? s?.arrival, r.d); if (!Number.isFinite(arr) || !Number.isFinite(dep)) continue;
     const skipped = gone || s?.scheduleRelationship === 1, delay = Number(s?.departure?.delay ?? s?.arrival?.delay);
     if (!skipped) { if (Number.isFinite(delay)) lateMs = delay * 1000; arr = Math.max(arr, last); dep = Math.max(dep, arr); last = dep; }
-    out.push({ name: st.name, lat: st.lat, lon: st.lon, arr, dep, station: base.split(':').pop()!, delayMin: (Number(s?.departure?.delay) || 0) / 60, skipped });
+    out.push({ name: st.name, lat: st.lat, lon: st.lon, arr, dep, station: base.split(':').pop()!, delayMin: lateMs / 60e3, skipped });
   }
   return out;
 }
@@ -90,11 +92,18 @@ export function calls(u: any, tt: Timetable): Call[] {
 /** Of the trains leaving some stations within the hour: how many, how many five minutes late or more, how many cancelled, and the longest delay. A train's last call is not a departure. */
 export function board(trains: Call[][], stations: string[], now: number) {
   let n = 0, late = 0, cancelled = 0, worst = 0;
-  for (const c of trains) c.forEach((s, i) => {
-    if (i === c.length - 1 || !stations.includes(s.station) || s.dep < now || s.dep > now + 3600e3) return; n++;
-    if (s.skipped) cancelled++; else { if (s.delayMin >= 5) late++; worst = Math.max(worst, s.delayMin); }
-  });
+  for (const c of trains) for (const s of leaving(c, stations, now)) { n++; if (s.skipped) cancelled++; else { if (s.delayMin >= 5) late++; worst = Math.max(worst, s.delayMin); } }
   return { departures: n, late, cancelled, worstMin: Math.round(worst) };
+}
+/** A train's departures from some stations within the hour. */
+const leaving = (c: Call[], stations: string[], now: number) => c.filter((s, i) => i < c.length - 1 && stations.includes(s.station) && s.dep >= now && s.dep <= now + 3600e3);
+
+/** A train as the delays tab names it: `id` is its id on the map. */
+export interface Train { id: string; name: string; calls: Call[] }
+/** The trains leaving some stations within the hour cancelled or five minutes late or more, each once, at the first such station: the cancelled first, then the latest. */
+export function troubled(trains: Train[], stations: string[], now: number, max = 8) {
+  return trains.flatMap((t) => { const s = leaving(t.calls, stations, now).find((s) => s.skipped || s.delayMin >= 5); return s ? [{ id: t.id, train: t.name, to: t.calls[t.calls.length - 1].name, at: s.name, t: s.dep, delay: Math.round(s.delayMin), cancelled: s.skipped }] : []; })
+    .sort((a, b) => +b.cancelled - +a.cancelled || b.delay - a.delay).slice(0, max);
 }
 
 /** the timetable as it was downloaded, when, and when trains were last looked up in it */
@@ -118,10 +127,10 @@ export default defineAdapter({
     const named = new Set<string>(j.entity.map((e: any) => e?.tripUpdate?.trip?.tripId).filter((id: unknown) => typeof id === 'string')), fresh = new Set([...named].filter((id) => !tt.trips.has(id)));
     if (fresh.size && (!tt.trips.size || now - looked > 5 * 60e3)) { learn(tt, unzipRaw(zip, ['routes.txt', 'trips.txt', 'stop_times.txt'], 300e6), fresh); looked = now; }
     for (const id of tt.trips.keys()) if (!named.has(id)) { tt.trips.delete(id); tt.calls.delete(id); }
-    const all: Call[][] = [], out: Entity[] = [];
+    const all: Train[] = [], out: Entity[] = [];
     for (const e of j.entity) {
       const u = e?.tripUpdate, trip = tt.trips.get(u?.trip?.tripId); if (!u || !trip || trip.bus) continue; // one not looked up yet waits its turn
-      const c = calls(u, tt); if (!c.length) continue; all.push(c);
+      const c = calls(u, tt), id = `nmbs-trains:${trip.number || u.trip.tripId}`; if (!c.length) continue; all.push({ id, name: `${trip.label} ${trip.number}`.trim(), calls: c });
       const stops = c.filter((s) => !s.skipped), rough = place(stops, now); if (!rough || !inBounds(rough.lat, rough.lon, 0.3)) continue;
       // the rails' course is looked for only between the two calls the train is between now
       const i = stops.findIndex((s, k) => now > s.dep && !!stops[k + 1] && now < stops[k + 1].arr); if (i >= 0) stops[i].path = course(stops[i], stops[i + 1]);
@@ -129,11 +138,12 @@ export default defineAdapter({
       const { label, number } = trip;
       out.push({
         id: `nmbs-trains:${number || u.trip.tripId}`, kind: 'commuter', source: 'nmbs-trains', basis: 'estimated', label, lat: p.lat, lon: p.lon, heading: p.heading, speed: p.speed, t: now, expires: now + 90e3,
-        props: { route: label, to: stops[stops.length - 1].name, stop: p.stop, status: p.stopped ? 'STOPPED_AT' : 'IN_TRANSIT_TO', train: number, agency: 'NMBS', color: '#1a5fb4', underground: p.underground || undefined },
+        props: { route: label, to: stops[stops.length - 1].name, stop: p.stop, status: p.stopped ? 'STOPPED_AT' : 'IN_TRANSIT_TO', train: number, agency: 'NMBS', color: '#1a5fb4', delay: Math.round(c.find((s) => s.name === p.stop)?.delayMin ?? 0), underground: p.underground || undefined },
       });
     }
-    // how the boards stand, for the city's rules
-    ctx.env('trains', board(all, STATIONS, now), now, 'observed');
+    // how the boards stand: Noord and Zuid together for the city's rules, and each station with its troubled trains for the delays tab
+    const cs = all.map((t) => t.calls), name = (id: string) => cs.flat().find((s) => s.station === id)?.name;
+    ctx.env('trains', { ...board(cs, STATIONS, now), stations: BOARDS.filter(name).map((id) => ({ name: name(id), ...board(cs, [id], now) })), list: troubled(all, BOARDS, now) }, now, 'observed');
     ctx.setEntities(out);
   },
 });

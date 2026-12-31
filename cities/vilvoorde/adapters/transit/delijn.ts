@@ -43,7 +43,7 @@ export default defineAdapter({
         .then(async (zip) => { ctx.cacheSet('routes', gtfsRoutes(zip), WEEK); if (!STOPS) return; const t = await readTimetable(zip, inBounds); setTimetable(t); ctx.cacheSet('timetable', t, WEEK); ctx.log(`timetable read: ${t.stops.length} stops, ${t.trips.length} trips`); })
         .catch((e) => { ctx.log('timetable not read: ' + (e as Error).message); ctx.cacheSet('routes-wait', 1, 3600e3); }).finally(() => { fetching = false; });
     }
-    const out: Entity[] = [];
+    const out: Entity[] = [], late = tripDelays(buf);
     for (const v of d.vehicles) {
       if (!v.id || !inBounds(v.lat, v.lon, 0.02)) continue;
       const t = v.t ?? d.t ?? now; if (now - t > 10 * 60e3) continue;
@@ -51,7 +51,7 @@ export default defineAdapter({
       out.push({
         id: `delijn-vehicles:${v.id}`, kind, source: 'delijn-vehicles', basis: 'observed', label: short || 'De Lijn',
         lat: v.lat, lon: v.lon, heading: v.bearing, speed: v.speed, t, expires: now + 120e3,
-        props: { route: short || undefined, agency: 'De Lijn', vehicle: v.label ?? v.id, color: r?.color, occupancy: v.occupancy == null ? undefined : OCC[v.occupancy] },
+        props: { route: short || undefined, agency: 'De Lijn', vehicle: v.label ?? v.id, color: r?.color, delay: v.trip && late.has(v.trip) ? Math.round(late.get(v.trip)! / 60) : undefined, occupancy: v.occupancy == null ? undefined : OCC[v.occupancy] },
       });
     }
     ctx.setEntities(out);

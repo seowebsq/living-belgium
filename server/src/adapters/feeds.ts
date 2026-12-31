@@ -11,12 +11,13 @@ import { inBounds, type Entity } from '../../../shared/model.ts';
  *   geojson  a FeatureCollection of points, named by `name`, `naam` or `title`
  *   jsonld   a web page that lists its places for search engines (schema.org, in <script type="application/ld+json">):
  *            anything in it with a name and a `geo` of latitude and longitude
- * Taken: the name, the place, a street address and a link. Nothing else in the file or the page is kept.
+ * Taken: the name, the place, a street address and a link, and from a geojson list of works (murals, statues) who made
+ * each and in which year, where it says so (`artist`, `year`). Nothing else in the file or the page is kept.
  * A list the city keeps itself is a file in its own folder, named in place of an address: `url` "feeds/<name>.geojson".
  * ponytail: the addresses come from the city's own file, so they are trusted. Before a town types them into a form,
  * this needs a guard on where the server may connect (no private or local addresses) and on how much it reads.
  */
-export interface Spot { name: string; lat: number; lon: number; address?: string; url?: string }
+export interface Spot { name: string; lat: number; lon: number; address?: string; url?: string; artist?: string; year?: number }
 const MAX = 2000, num = (v: unknown) => (typeof v === 'number' ? v : typeof v === 'string' && v.trim() ? Number(v) : NaN);
 const web = (v: unknown) => (typeof v === 'string' && /^https:\/\/[^\s"<>]+$/.test(v) ? v : undefined);
 
@@ -24,7 +25,8 @@ export function fromGeoJson(j: any): Spot[] {
   const out: Spot[] = [];
   for (const f of Array.isArray(j?.features) ? j.features : []) {
     const p = f?.properties ?? {}, c = f?.geometry?.type === 'Point' ? f.geometry.coordinates : null, name = plain(p.name ?? p.naam ?? p.title, 80);
-    if (c && name) out.push({ name, lat: num(c[1]), lon: num(c[0]), address: plain(p.address ?? p.adres, 120) || undefined, url: web(p.url ?? p.website) });
+    const year = Math.trunc(num(p.year));
+    if (c && name) out.push({ name, lat: num(c[1]), lon: num(c[0]), address: plain(p.address ?? p.adres, 120) || undefined, url: web(p.url ?? p.website), artist: plain(p.artist, 80) || undefined, year: year > 1000 && year < 2100 ? year : undefined });
   }
   return out;
 }
@@ -48,7 +50,7 @@ export function places(id: string, format: string, body: string, now: number): E
   for (const s of format === 'geojson' ? fromGeoJson(JSON.parse(body)) : fromJsonLd(body)) {
     if (!Number.isFinite(s.lat) || !Number.isFinite(s.lon) || !inBounds(s.lat, s.lon)) continue;
     const key = `${s.lat.toFixed(5)},${s.lon.toFixed(5)}`; if (seen.has(key) || out.length >= MAX) continue; seen.add(key);
-    out.push({ id: `feed-${id}:${key}`, kind: 'place', source: `feed-${id}`, label: s.name, lat: s.lat, lon: s.lon, t: now, basis: 'observed', props: { address: s.address, url: s.url } });
+    out.push({ id: `feed-${id}:${key}`, kind: 'place', source: `feed-${id}`, label: s.name, lat: s.lat, lon: s.lon, t: now, basis: 'observed', props: { address: s.address, url: s.url, artist: s.artist, year: s.year } });
   }
   return out;
 }

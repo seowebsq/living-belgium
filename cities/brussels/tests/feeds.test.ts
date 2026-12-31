@@ -203,7 +203,7 @@ it('counts shared scooters and bicycles by block, and keeps no vehicle of its ow
 });
 
 it('gives a train its calls from the NMBS feed and the timetable, and counts a station\'s departures', async () => {
-  const { stations, learn, calls, board, dayStart } = await import('../adapters/transit/nmbs.ts');
+  const { stations, learn, calls, board, troubled, dayStart } = await import('../adapters/transit/nmbs.ts');
   const day = dayStart('20261214'), at = (hms: string) => day / 1000 + hms.split(':').reduce((s, v) => s * 60 + +v, 0);
   expect(day).toBe(Date.parse('2026-12-14T00:00:00+01:00')); expect(dayStart('20260701')).toBe(Date.parse('2026-07-01T00:00:00+02:00'));
   const f = Object.fromEntries(Object.entries({
@@ -215,12 +215,15 @@ it('gives a train its calls from the NMBS feed and the timetable, and counts a s
   }).map(([k, v]) => [k, Buffer.from(v)]));
   const tt = { stops: stations(f), trips: new Map(), calls: new Map() }; learn(tt, f, new Set(['t1', 't2', 'gone']));
   expect([...tt.trips]).toEqual([['t1', { label: 'IC', number: '2203', bus: false }], ['t2', { label: 'BUS', number: '9', bus: true }], ['gone', { label: 'Trein', number: '', bus: false }]]);
-  // Leuven: left 6 minutes late; Noord: nothing said, so the timetable's times, 6 minutes later; Midi: the feed's own time
+  // Leuven: left 6 minutes late; Noord: nothing said, so the timetable's times, 6 minutes later, and as late; Midi: the feed's own time and delay
   const u = { trip: { tripId: 't1', startDate: '20261214' }, stopTimeUpdate: [{ stopSequence: 1, stopId: 'gs:n:1_2', departure: { time: at('19:12:00'), delay: 360 } }, { stopSequence: 2, stopId: 'gs:n:8812005_4', scheduleRelationship: 2 }, { stopSequence: 3, stopId: 'gs:n:3_7', arrival: { time: at('19:35:00'), delay: 180 } }] };
   const c = calls(u, tt);
-  expect(c.map((s: any) => [s.name, s.station, (s.arr - day) / 60e3, (s.dep - day) / 60e3, s.delayMin])).toEqual([['Leuven', '1', 19 * 60 + 12, 19 * 60 + 12, 6], ['Brussel-Noord', '8812005', 19 * 60 + 27, 19 * 60 + 29, 0], ['Midi', '3', 19 * 60 + 35, 19 * 60 + 35, 0]]);
+  expect(c.map((s: any) => [s.name, s.station, (s.arr - day) / 60e3, (s.dep - day) / 60e3, s.delayMin])).toEqual([['Leuven', '1', 19 * 60 + 12, 19 * 60 + 12, 6], ['Brussel-Noord', '8812005', 19 * 60 + 27, 19 * 60 + 29, 6], ['Midi', '3', 19 * 60 + 35, 19 * 60 + 35, 3]]);
   const now = day + 19 * 3600e3, cancelled = calls({ ...u, trip: { ...u.trip, scheduleRelationship: 3 }, stopTimeUpdate: [] }, tt);
-  expect(board([c, cancelled], ['8812005'], now)).toEqual({ departures: 2, late: 0, cancelled: 1, worstMin: 0 });
+  expect(board([c, cancelled], ['8812005'], now)).toEqual({ departures: 2, late: 1, cancelled: 1, worstMin: 6 });
+  // the delays tab's list: a train once, at the first station it leaves late or cancelled, the cancelled first
+  expect(troubled([{ id: 'a', name: 'IC 2203', calls: c }, { id: 'b', name: 'IC 1', calls: cancelled }], ['8812005', '1'], now)).toEqual([{ id: 'b', train: 'IC 1', to: 'Midi', at: 'Leuven', t: day + (19 * 60 + 6) * 60e3, delay: 0, cancelled: true }, { id: 'a', train: 'IC 2203', to: 'Midi', at: 'Leuven', t: day + (19 * 60 + 12) * 60e3, delay: 6, cancelled: false }]);
+  expect(troubled([{ id: 'a', name: 'IC 2203', calls: c }], ['3'], now)).toEqual([]);
   expect(board([c], ['1'], now)).toEqual({ departures: 1, late: 1, cancelled: 0, worstMin: 6 }); expect(board([c], ['3'], now).departures).toBe(0);
   // a train the timetable does not know keeps the calls the feed times
   expect(calls({ ...u, trip: { tripId: 'gone', startDate: '20261214' } }, tt).map((s: any) => s.name)).toEqual(['Leuven', 'Midi']);

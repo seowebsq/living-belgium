@@ -27,7 +27,16 @@ export function aircraftModel(type = '', cat = ''): string { if (/^B74|A38|A34/.
 export const skyY = (alt: number) => (alt < 250 ? alt : 250 + (alt - 250) * 0.22);
 const AIRLINE: [RegExp, string][] = [[/^JBU/, '#1b4f9c'], [/^DAL|^EDV/, '#a3132f'], [/^AAL|^RPA|^ENY|^JIA|^PDT/, '#2f66a8'], [/^UAL/, '#12418c'], [/^SWA/, '#e0a526'], [/^NKS/, '#e5c419'], [/^FFT/, '#2c7a4b'], [/^KAP/, '#2a6ca0'], [/^BAW/, '#1f3c7d'], [/^DLH/, '#1b2f5f'], [/^AFR/, '#2a3f8f'], [/^EIN/, '#1d8a6b'], [/^ICE/, '#173a72'], [/^UAE/, '#b4232c'], [/^QTR/, '#6b2140'], [/^THY/, '#b3202b'], [/^FDX/, '#5b2c86'], [/^UPS/, '#5c3b1e'], [/^ACA|^JZA/, '#b3202b'], [/^VIR/, '#a8182f'], [/^KLM/, '#2f9fd0'], [/^TAP/, '#2e8a4e'], [/^SAS/, '#23357a'], [/^IBE/, '#c8872a'], [/^HAL/, '#5b2a7a'], [/^ASA/, '#1d4f72']];
 
+/** How late a vehicle runs, as a colour: on time, two minutes or more, five or more (what the city's rules call late), and grey where its operator publishes no delay. */
+export const LATE = { ok: '#3f9b5f', some: '#e0a526', late: '#d33a2c', none: '#8b9299' };
+/** public transport: what runs to a timetable, so what a delay can be said of */
+export const isTransit = (k: EntityKind) => !DR.has(k);
+export const lateColor = (d: unknown) => (typeof d !== 'number' ? LATE.none : d >= 5 ? LATE.late : d >= 2 ? LATE.some : LATE.ok);
+
 export class Fleet {
+  /** public transport is coloured by its delay and not by its line */
+  byDelay = false;
+  setByDelay(on: boolean) { this.byDelay = on; for (const t of this.tracks.values()) this.style(t); }
   tracks = new Map<string, Track>(); rail: Record<string, RailRoute> = {}; bus: Record<string, Path[]> = {}; group = new THREE.Group(); private batch = new Map<string, Batch>(); hidden = new Set<string>(); selected: string | null = null; hover: string | null = null; trails = true; xray = 0; playback = 1; lines: THREE.Group = new THREE.Group(); private dots: THREE.Points; private dotN = 0; private trailMesh: THREE.LineSegments; private wake: THREE.InstancedMesh; private wakeN = 0; visible: Track[] = []; show: (t: Track) => boolean = () => true; stationsY = new Map<string, number>();
   private M = new THREE.Matrix4(); private Q = new THREE.Quaternion(); private E = new THREE.Euler(0, 0, 0, 'YXZ'); private V = new THREE.Vector3(); private S = new THREE.Vector3(); private o = { x: 0, y: 0, z: 0, tx: 0, tz: 0, u: 0 };
   constructor(private en: Engine) {
@@ -73,6 +82,7 @@ export class Fleet {
       case 'vessel': t.model = ({ cargo: 'container', container: 'container', tanker: 'tanker', tug: 'tug', pilot: 'boat', passenger: 'ferry', ferry: 'ferry', cruise: 'cruise', sailing: 'sail', fishing: 'fishing', research: 'fishing' } as any)[String(p.class)] ?? 'boat'; c ||= ({ cargo: '#3a5a7a', container: '#3a5a7a', tanker: '#9a4a38', tug: '#c98a2b', cruise: '#2f6da8', sailing: '#e8dcc0', fishing: '#3d7d78' } as any)[String(p.class)] ?? '#56707f'; break; }
     // an aircraft declaring an emergency is drawn red, whatever its airline's colour
     if ((e.kind === 'aircraft' || e.kind === 'helicopter') && p.emergency) c = '#d33a2c';
+    if (this.byDelay && isTransit(e.kind)) c = lateColor(p.delay);
     if (c) t.color.set(c);
   }
   drop(id: string) { this.tracks.delete(id); if (this.selected === id) this.selected = null; }
