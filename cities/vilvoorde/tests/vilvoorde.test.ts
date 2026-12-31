@@ -34,6 +34,16 @@ it('places a train between its calls by the time', () => {
   expect(place(stops, 13 * min)).toBeNull(); expect(place(stops, -5 * min)).toBeNull(); expect(place(stops.slice(0, 1), 0)).toBeNull();
 });
 
+it('says how late a train is where it is placed', async () => {
+  const { delayAt } = await import('../adapters/transit/nmbs.ts');
+  const min = 60e3, call = (name: string, arr: number, dep: number, late: [number, number]) => ({ name, lat: 50.9, lon: 4.4, arr, dep, late });
+  // leaves Eppegem 4 minutes late, reaches Vilvoorde 6 late and leaves it 5 late, reaches Haren, its last stop, 3 late
+  const stops = [call('Eppegem', 0, 5 * min, [0, 4 * min]), call('Vilvoorde', 11 * min, 12 * min, [6 * min, 5 * min]), call('Haren', 15 * min, 15 * min, [3 * min, 0])];
+  const at = (m: number) => delayAt(stops, place(stops, m * min)!);
+  expect([at(4.5), at(8), at(11.5), at(13), at(15)]).toEqual([4, 6, 5, 3, 3]);
+  expect(delayAt(stops, { lat: 0, lon: 0, speed: 0, stop: 'Elsewhere', stopped: true })).toBeUndefined();
+});
+
 it('takes a train round by the rails, not across the fields', () => {
   // a line running east from the station and then north, and a spur that leads nowhere
   const pt = (lat: number, lon: number) => [Math.round(lat * 1e5), Math.round(lon * 1e5)], r = rails({ n: [pt(50.9, 4.4), pt(50.9, 4.41), pt(50.9, 4.42), pt(50.91, 4.42), pt(50.92, 4.42), pt(50.95, 4.5), pt(50.951, 4.5)].flat(), w: [[0, 1, 2], [2, 3, 4], [5, 6]], t: [0, 1, 0] });

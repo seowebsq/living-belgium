@@ -2,7 +2,7 @@ import { defineAdapter } from '../../../../server/src/core/adapter.ts';
 import { inBounds, type Entity } from '../../../../shared/model.ts';
 import { join } from 'node:path';
 import { tilesDir } from '../../../../server/src/core/load.ts';
-import { place, type Stop } from './_trains.ts';
+import { place, type Place, type Stop } from './_trains.ts';
 import { loadRails, route, type Rails } from './_rails.ts';
 
 /**
@@ -15,7 +15,11 @@ import { loadRails, route, type Rails } from './_rails.ts';
  * train's calls when it is first seen and every three minutes while it is on the map, a few at a time.
  */
 const API = 'https://api.irail.be/v1', BOARD_MS = 120e3, PER_POLL = 4;
-interface Train { id: string; label: string; number: string; to: string; stops: Stop[]; at: number; /** when the board has it at its station */ when: number }
+/** A call with how late the train arrives at it and leaves it (ms), as iRail gives them. */
+export type Call = Stop & { late: [arr: number, dep: number] };
+/** How many minutes late a train is where it is placed: the delay it leaves the stop it stands at with, or the one it arrives with at the stop it is on its way to, or stands at as its last. */
+export const delayAt = (stops: Call[], p: Place) => { const s = stops.find((s) => s.name === p.stop); return s ? Math.round(s.late[p.stopped && s !== stops[stops.length - 1] ? 1 : 0] / 60e3) : undefined; };
+interface Train { id: string; label: string; number: string; to: string; stops: Call[]; at: number; /** when the board has it at its station */ when: number }
 const trains = new Map<string, Train>(); let boardAt = 0;
 /** the rails, read once (null: not baked), and the course found between two stations, by their names */
 let net: Rails | null | undefined; const legs = new Map<string, [number, number, 0 | 1][] | null>();
@@ -64,7 +68,7 @@ export const nmbsTrains = (STATIONS: string[], CALLS_MS = 180e3) => defineAdapte
       const j = await ctx.json<any>(`${API}/vehicle/?id=${encodeURIComponent(t.id)}&format=json&lang=nl`).catch((e) => { ctx.log(`${t.id} left out: ${String((e as Error).message).slice(0, 60)}`); return null; });
       if (!j) { trains.delete(t.id); continue; }
       const list: any[] = j?.stops?.stop ?? [];
-      t.stops = list.filter((s) => s.arrivalCanceled !== '1' && s.departureCanceled !== '1').map((s) => ({ name: String(s.station), lat: +s.stationinfo?.locationY, lon: +s.stationinfo?.locationX, arr: sec(s.scheduledArrivalTime) + sec(s.arrivalDelay), dep: sec(s.scheduledDepartureTime) + sec(s.departureDelay) })).filter((s) => Number.isFinite(s.lat) && Number.isFinite(s.lon) && s.arr > 0);
+      t.stops = list.filter((s) => s.arrivalCanceled !== '1' && s.departureCanceled !== '1').map((s) => ({ name: String(s.station), lat: +s.stationinfo?.locationY, lon: +s.stationinfo?.locationX, arr: sec(s.scheduledArrivalTime) + sec(s.arrivalDelay), dep: sec(s.scheduledDepartureTime) + sec(s.departureDelay), late: [sec(s.arrivalDelay), sec(s.departureDelay)] as [number, number] })).filter((s) => Number.isFinite(s.lat) && Number.isFinite(s.lon) && s.arr > 0);
       for (let i = 0; i + 1 < t.stops.length; i++) t.stops[i].path = course(t.stops[i], t.stops[i + 1]);
       t.to = t.stops[t.stops.length - 1]?.name ?? ''; t.at = now;
     }
@@ -75,7 +79,7 @@ export const nmbsTrains = (STATIONS: string[], CALLS_MS = 180e3) => defineAdapte
       const p = place(t.stops, now); if (!p || !inBounds(p.lat, p.lon)) continue;
       out.push({
         id: `nmbs-trains:${t.id}`, kind: 'commuter', source: 'nmbs-trains', basis: 'estimated', label: t.label, lat: p.lat, lon: p.lon, heading: p.heading, speed: p.speed, t: now, expires: now + 60e3,
-        props: { route: t.label, to: t.to, stop: p.stop, status: p.stopped ? 'STOPPED_AT' : 'IN_TRANSIT_TO', train: t.number, agency: 'NMBS', color: '#1a5fb4', underground: p.underground || undefined },
+        props: { route: t.label, to: t.to, stop: p.stop, status: p.stopped ? 'STOPPED_AT' : 'IN_TRANSIT_TO', train: t.number, agency: 'NMBS', color: '#1a5fb4', delay: delayAt(t.stops, p), underground: p.underground || undefined },
       });
     }
     ctx.setEntities(out);
